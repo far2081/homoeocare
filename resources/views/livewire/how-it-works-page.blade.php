@@ -55,27 +55,46 @@
             </a>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-5">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
             <div class="bg-white rounded-2xl p-6 border border-[#123F3B]/10 shadow-sm">
                 <span class="text-xs font-bold text-[#C5A66A]">STEP 01</span>
-                <h3 class="mt-2 font-bold text-[#123F3B]">Submit Application</h3>
-                <p class="mt-1.5 text-xs text-[#263632]/75 leading-relaxed">Register with your clinic details, qualification, NCH number, and optional supporting certificates.</p>
+                <h3 class="mt-2 font-bold text-[#123F3B]">Registration</h3>
+                <p class="mt-1.5 text-xs text-[#263632]/75 leading-relaxed">Submit your account, clinic details, qualification, and NCH registration number through our online registration form.</p>
             </div>
             <div class="bg-white rounded-2xl p-6 border border-[#123F3B]/10 shadow-sm">
                 <span class="text-xs font-bold text-[#C5A66A]">STEP 02</span>
-                <h3 class="mt-2 font-bold text-[#123F3B]">Directory Approval</h3>
-                <p class="mt-1.5 text-xs text-[#263632]/75 leading-relaxed">Administrators review your application before publishing your profile to the public directory.</p>
+                <h3 class="mt-2 font-bold text-[#123F3B]">Document Verification</h3>
+                <p class="mt-1.5 text-xs text-[#263632]/75 leading-relaxed">Upload private NCH and qualification certificates (PDF/JPG/PNG). These are reviewed separately by our administrators.</p>
             </div>
             <div class="bg-white rounded-2xl p-6 border border-[#123F3B]/10 shadow-sm">
                 <span class="text-xs font-bold text-[#C5A66A]">STEP 03</span>
-                <h3 class="mt-2 font-bold text-[#123F3B]">Separate NCH Verification</h3>
-                <p class="mt-1.5 text-xs text-[#263632]/75 leading-relaxed">Upload private NCH certificates in the Doctor Portal for dedicated administrative verification review.</p>
+                <h3 class="mt-2 font-bold text-[#123F3B]">Super Admin Approval</h3>
+                <p class="mt-1.5 text-xs text-[#263632]/75 leading-relaxed">Super Admin reviews your listing application and credential documents before approving directory publication.</p>
             </div>
             <div class="bg-white rounded-2xl p-6 border border-[#123F3B]/10 shadow-sm">
                 <span class="text-xs font-bold text-[#C5A66A]">STEP 04</span>
-                <h3 class="mt-2 font-bold text-[#123F3B]">Manage Schedule & Care</h3>
-                <p class="mt-1.5 text-xs text-[#263632]/75 leading-relaxed">Configure weekly hours, holidays, and confirm or complete patient appointments from your dashboard.</p>
+                <h3 class="mt-2 font-bold text-[#123F3B]">Profile Publication</h3>
+                <p class="mt-1.5 text-xs text-[#263632]/75 leading-relaxed">Approved profiles appear in the public directory with accurate verification status, clinic details, and specialties.</p>
             </div>
+            <div class="bg-white rounded-2xl p-6 border border-[#123F3B]/10 shadow-sm">
+                <span class="text-xs font-bold text-[#C5A66A]">STEP 05</span>
+                <h3 class="mt-2 font-bold text-[#123F3B]">Appointments & Practice</h3>
+                <p class="mt-1.5 text-xs text-[#263632]/75 leading-relaxed">Configure availability, clinic branches, staff roles, consultations, multi-medicine prescriptions, and receipts.</p>
+            </div>
+            <div class="bg-white rounded-2xl p-6 border border-[#123F3B]/10 shadow-sm">
+                <span class="text-xs font-bold text-[#C5A66A]">STEP 06</span>
+                <h3 class="mt-2 font-bold text-[#123F3B]">Subscription Process</h3>
+                <p class="mt-1.5 text-xs text-[#263632]/75 leading-relaxed">Review available plans or eligible trials in your Doctor Portal and submit manual payment verification when upgrading.</p>
+            </div>
+        </div>
+
+        <div class="bg-[#F7F5EF] border border-[#123F3B]/15 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs text-[#263632]/85">
+            <p>
+                <strong>Important Disclaimer:</strong> HOMEOCARE Pakistan registration is separate from NCH registration. HOMEOCARE Pakistan is an independent healthcare platform and is not officially affiliated with or endorsed by NCH.
+            </p>
+            <a href="{{ route('doctors.register') }}" class="px-5 py-2.5 rounded-xl bg-[#123F3B] text-white font-semibold hover:bg-[#16766D] transition-colors shrink-0 text-center">
+                Start Doctor Registration
+            </a>
         </div>
     </section>
 </div>

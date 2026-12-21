@@ -141,6 +141,17 @@
                     </button>
                 @endforeach
             </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-[#123F3B]/10">
+                @foreach($optionalSetupSteps as $ostep)
+                    <button type="button" wire:click="$set('activeTab', '{{ $ostep['tab'] }}')" class="text-left p-3 rounded-2xl border transition-colors cursor-pointer {{ $ostep['done'] ? 'bg-[#16766D]/5 border-[#16766D]/25' : 'bg-[#F7F5EF]/40 border-[#123F3B]/10 hover:border-[#16766D]' }}">
+                        <div class="text-[10px] font-semibold uppercase tracking-wider {{ $ostep['done'] ? 'text-[#16766D]' : 'text-[#263632]/65' }}">
+                            {{ $ostep['done'] ? '✓ Ready' : 'Recommended' }}
+                        </div>
+                        <div class="text-xs font-semibold text-[#123F3B] mt-0.5">{{ $ostep['label'] }}</div>
+                    </button>
+                @endforeach
+            </div>
         </div>
     @elseif($doctor->onboarding_dismissed && $onboardingProgress < 100)
         <div class="flex justify-end">

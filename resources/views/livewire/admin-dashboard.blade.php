@@ -81,10 +81,14 @@
     </div>
 
     {{-- Operational Overview --}}
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+    <div class="grid grid-cols-2 md:grid-cols-5 gap-4">
         <div class="bg-[#F7F5EF] rounded-2xl p-4 border border-[#123F3B]/10">
             <span class="text-[11px] font-semibold uppercase tracking-wider text-[#16766D]">Incomplete Onboarding</span>
-            <p class="text-xl font-bold text-[#123F3B] mt-1">{{ $operationalStats['incomplete_onboarding'] }} <span class="text-xs font-normal text-[#263632]/70">approved doctors</span></p>
+            <p class="text-xl font-bold text-[#123F3B] mt-1">{{ $operationalStats['incomplete_onboarding'] }} <span class="text-xs font-normal text-[#263632]/70">approved</span></p>
+        </div>
+        <div class="bg-[#F7F5EF] rounded-2xl p-4 border border-[#16766D]/25">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-[#16766D]">Completed Onboarding</span>
+            <p class="text-xl font-bold text-[#16766D] mt-1">{{ $operationalStats['completed_onboarding'] }} <span class="text-xs font-normal text-[#263632]/70">approved</span></p>
         </div>
         <div class="bg-[#F7F5EF] rounded-2xl p-4 border border-[#123F3B]/10">
             <span class="text-[11px] font-semibold uppercase tracking-wider text-amber-800">Awaiting NCH Review</span>

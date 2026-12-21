@@ -39,6 +39,18 @@
             </div>
         </div>
     @else
+        <div class="mb-6 bg-[#F7F5EF] border border-[#123F3B]/15 rounded-2xl p-5 space-y-2.5 text-xs text-[#263632]/85">
+            <h2 class="text-sm font-bold text-[#123F3B]">Before You Apply — What You Need</h2>
+            <ul class="list-disc pl-5 space-y-1">
+                <li><strong>Super Admin Review:</strong> All new applications enter <em>Pending Verification</em> status and are reviewed by a Super Admin before publication.</li>
+                <li><strong>NCH Verification:</strong> NCH certificate verification is required to display the <em>NCH Verified</em> badge and is reviewed separately from directory listing approval.</li>
+                <li><strong>Accepted Documents (Private Storage):</strong> NCH Registration Certificate and Qualification Certificate (PDF, JPG, or PNG). Uploaded documents are stored privately for authorized review only.</li>
+            </ul>
+            <p class="text-[11px] text-[#263632]/70 pt-1 border-t border-[#123F3B]/10">
+                <strong>Independent Platform Notice:</strong> HOMEOCARE Pakistan registration is separate from NCH registration. HOMEOCARE Pakistan is not officially affiliated with or endorsed by the National Council for Homoeopathy (NCH).
+            </p>
+        </div>
+
         <div class="bg-white rounded-3xl p-6 sm:p-10 shadow-sm border border-[#123F3B]/10">
             <form wire:submit="register" class="space-y-6">
                 <div>

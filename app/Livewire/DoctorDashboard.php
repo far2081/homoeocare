@@ -1973,6 +1973,20 @@ class DoctorDashboard extends Component
                 'tab' => 'subscription',
             ],
         ];
+        $optionalSetupSteps = [
+            [
+                'key' => 'clinic',
+                'label' => 'Confirm Clinic Details & Settings',
+                'done' => !empty($this->doctor->clinic_address) && !empty($this->doctor->phone),
+                'tab' => 'settings',
+            ],
+            [
+                'key' => 'branch',
+                'label' => 'Set Up Clinic Branch (Optional)',
+                'done' => $this->doctor->branches()->exists(),
+                'tab' => 'branches',
+            ],
+        ];
         $completedSteps = collect($onboardingSteps)->where('done', true)->count();
         $onboardingProgress = (int) round(($completedSteps / count($onboardingSteps)) * 100);
 
@@ -2228,6 +2242,7 @@ class DoctorDashboard extends Component
             'upcomingFollowUps',
             'overdueFollowUps',
             'onboardingSteps',
+            'optionalSetupSteps',
             'onboardingProgress',
             'cities',
             'financeSummary',

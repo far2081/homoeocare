@@ -754,6 +754,7 @@ class AdminDashboard extends Component
 
         $operationalStats = [
             'incomplete_onboarding' => Doctor::where('application_status', 'approved')->whereNull('onboarding_completed_at')->count(),
+            'completed_onboarding' => Doctor::where('application_status', 'approved')->whereNotNull('onboarding_completed_at')->count(),
             'awaiting_nch' => Doctor::where('nch_verification_status', 'pending_review')->count(),
             'upcoming_appointments' => Appointment::whereDate('preferred_date', '>=', now()->toDateString())->where('status', '!=', 'cancelled')->count(),
             'expiring_soon' => DoctorSubscription::whereIn('status', ['active', 'trial'])->whereBetween('ends_at', [now(), now()->addDays(7)])->count(),
