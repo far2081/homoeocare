@@ -10,13 +10,14 @@
             <div class="bg-[#123F3B] text-white rounded-2xl p-7 space-y-5">
                 <h2 class="text-lg font-bold text-[#C5A66A]">Support & Coordination</h2>
                 <div class="space-y-4 text-sm text-white/85">
+                    @php($contactSettings = \App\Models\PlatformSetting::allSettings())
                     <div>
                         <span class="text-xs uppercase tracking-wider text-white/60 block">Email</span>
-                        <span>support@homeocare.pk (Demo)</span>
+                        <span>{{ $contactSettings['contact_email'] }}</span>
                     </div>
                     <div>
                         <span class="text-xs uppercase tracking-wider text-white/60 block">Helpline</span>
-                        <span>+92 300 0000000 (Demo)</span>
+                        <span>{{ $contactSettings['contact_phone'] }}</span>
                     </div>
                     <div>
                         <span class="text-xs uppercase tracking-wider text-white/60 block">Coverage</span>

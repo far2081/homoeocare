@@ -109,6 +109,7 @@ class DoctorPortalTest extends TestCase
     public function test_doctor_can_manage_own_appointments_only(): void
     {
         [$user, $doctor] = $this->createDoctorWithUser();
+        $doctor->update(['application_status' => 'approved']);
         [$otherUser, $otherDoctor] = $this->createDoctorWithUser('other@clinic.pk');
 
         $ownAppt = Appointment::create([

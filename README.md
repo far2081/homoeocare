@@ -39,6 +39,10 @@ HOMEOCARE Pakistan is a Pakistan-wide Homeopathic Healthcare Network MVP connect
   - Only authenticated patients with `completed` appointments can submit one review per appointment (enforced by server validation and a unique `appointment_id` database constraint).
   - Public Doctor Profiles and the Doctor Portal display real average ratings, 1–5 star distributions, and verified-patient approved reviews.
   - Authenticated users can report suspicious reviews (duplicate-protected); Admin Dashboard provides full review moderation (`Approve`, `Hide`, `Remove` with audit reasons) without auto-deleting records.
+- **Doctor Onboarding & Platform Settings**
+  - Extended doctor registration collects experience, fee, bio, WhatsApp, and optional private verification documents while keeping directory approval separate from NCH verification.
+  - Approved doctors see an interactive onboarding checklist (`Practice Profile`, `NCH Verification`, `Weekly Availability`, `Subscription Plan`) with skip/resume support.
+  - Admin **Platform Settings** tab persistently configures platform name, tagline, logo/favicon, public contact info, currency, timezone, cancellation policy, registration toggles, safe maintenance mode (`503` for public, full access for admins), and granular email notification toggles.
 - **Subscription & Revenue Management (Pakistan Manual Payments)**
   - Admin can manage subscription plans (PKR pricing, duration, trial eligibility, included/gated features), payment methods (`Bank Transfer`, `Easypaisa`, `JazzCash`), and feature access restrictions.
   - Doctors can activate a one-time eligible free trial or submit manual payment requests with private receipt uploads (`/payment-proofs/{payment}`).

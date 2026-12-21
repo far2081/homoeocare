@@ -32,6 +32,8 @@ class Doctor extends Model
         'nch_reviewed_at',
         'nch_review_reason',
         'admin_notes',
+        'onboarding_completed_at',
+        'onboarding_dismissed',
         'is_featured',
         'is_demo',
     ];
@@ -39,10 +41,12 @@ class Doctor extends Model
     protected $casts = [
         'is_featured' => 'boolean',
         'is_demo' => 'boolean',
+        'onboarding_dismissed' => 'boolean',
         'consultation_fee' => 'integer',
         'experience_years' => 'integer',
         'nch_submitted_at' => 'datetime',
         'nch_reviewed_at' => 'datetime',
+        'onboarding_completed_at' => 'datetime',
     ];
 
     public function user(): BelongsTo

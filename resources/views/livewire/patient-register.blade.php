@@ -8,6 +8,11 @@
             <p class="text-xs text-[#263632]/70 mt-1">Track your appointments and manage your care with HOMEOCARE Pakistan.</p>
         </div>
 
+        @if(!$registrationOpen)
+            <div class="p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 text-center">
+                New patient registration is currently paused by the administrator.
+            </div>
+        @else
         <form wire:submit="register" class="space-y-4">
             <div>
                 <label for="pat-reg-name" class="block text-xs font-semibold text-[#123F3B] mb-1">Full Name *</label>
@@ -42,6 +47,7 @@
                 Create Patient Account
             </button>
         </form>
+        @endif
 
         <div class="pt-4 border-t border-[#123F3B]/10 text-center text-xs text-[#263632]/75">
             Already have a patient account?

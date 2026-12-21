@@ -56,6 +56,46 @@
         </div>
     </div>
 
+    @if($doctor->application_status !== 'approved')
+        <div class="bg-amber-50 border border-amber-200 rounded-2xl p-5 text-xs text-amber-900 space-y-1">
+            <div class="font-bold text-sm">Application Status: {{ ucfirst($doctor->application_status) }}</div>
+            <p>Appointment management and public booking availability are locked until an administrator approves your directory application. You may still update your practice profile and upload NCH verification documents.</p>
+        </div>
+    @elseif(!$doctor->onboarding_dismissed && $onboardingProgress < 100)
+        <div class="bg-white rounded-3xl p-6 border border-[#16766D]/25 shadow-sm space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                    <span class="text-[11px] font-semibold uppercase tracking-widest text-[#16766D]">Welcome to HOMEOCARE Pakistan</span>
+                    <h2 class="text-lg font-bold text-[#123F3B]">Complete Your Practice Onboarding ({{ $onboardingProgress }}%)</h2>
+                </div>
+                <button type="button" wire:click="dismissOnboarding" class="text-xs font-semibold text-[#263632]/70 hover:text-[#123F3B] underline cursor-pointer self-start sm:self-auto">
+                    Skip for now
+                </button>
+            </div>
+
+            <div class="w-full h-2.5 rounded-full bg-[#F7F5EF] overflow-hidden">
+                <div class="h-full bg-[#16766D] rounded-full transition-all" style="width: {{ $onboardingProgress }}%"></div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                @foreach($onboardingSteps as $step)
+                    <button type="button" wire:click="$set('activeTab', '{{ $step['tab'] }}')" class="text-left p-3.5 rounded-2xl border transition-colors cursor-pointer {{ $step['done'] ? 'bg-[#16766D]/10 border-[#16766D]/30' : 'bg-[#F7F5EF]/60 border-[#123F3B]/15 hover:border-[#16766D]' }}">
+                        <div class="text-[11px] font-semibold {{ $step['done'] ? 'text-[#16766D]' : 'text-amber-700' }}">
+                            {{ $step['done'] ? '✓ Completed' : 'Pending' }}
+                        </div>
+                        <div class="text-xs font-bold text-[#123F3B] mt-1">{{ $step['label'] }}</div>
+                    </button>
+                @endforeach
+            </div>
+        </div>
+    @elseif($doctor->onboarding_dismissed && $onboardingProgress < 100)
+        <div class="flex justify-end">
+            <button type="button" wire:click="reopenOnboarding" class="text-xs font-semibold text-[#16766D] underline cursor-pointer">
+                Resume Onboarding Checklist ({{ $onboardingProgress }}% complete)
+            </button>
+        </div>
+    @endif
+
     @if($doctor->admin_notes)
         <div class="bg-[#C5A66A]/15 border border-[#C5A66A]/40 rounded-2xl px-5 py-3.5 text-xs text-[#123F3B]">
             <strong>Administrator Note:</strong> {{ $doctor->admin_notes }}

@@ -11,6 +11,7 @@ use App\Models\DoctorReview;
 use App\Models\DoctorUnavailability;
 use App\Models\DoctorVerificationDocument;
 use App\Models\PaymentMethod;
+use App\Models\PlatformSetting;
 use App\Models\SubscriptionPayment;
 use App\Models\SubscriptionPlan;
 use App\Services\SubscriptionService;
@@ -107,6 +108,11 @@ class DoctorDashboard extends Component
 
     public function saveAvailability(): void
     {
+        if ($this->doctor->application_status !== 'approved') {
+            $this->errorMessage = 'Your directory application must be approved before configuring booking availability.';
+            return;
+        }
+
         if (!app(SubscriptionService::class)->canAccessFeature($this->doctor, 'custom_availability')) {
             $this->errorMessage = 'An active subscription is required to manage custom availability. Please renew your plan.';
             return;
@@ -205,6 +211,11 @@ class DoctorDashboard extends Component
 
     public function addUnavailability(): void
     {
+        if ($this->doctor->application_status !== 'approved') {
+            $this->errorMessage = 'Your directory application must be approved before managing clinic holidays.';
+            return;
+        }
+
         if (!app(SubscriptionService::class)->canAccessFeature($this->doctor, 'custom_availability')) {
             $this->errorMessage = 'An active subscription is required to manage clinic holidays. Please renew your plan.';
             return;
@@ -323,6 +334,11 @@ class DoctorDashboard extends Component
 
     public function updateAppointmentStatus(int $appointmentId, string $status): void
     {
+        if ($this->doctor->application_status !== 'approved') {
+            $this->errorMessage = 'Your directory application must be approved before managing patient appointments.';
+            return;
+        }
+
         if (!app(SubscriptionService::class)->canAccessFeature($this->doctor, 'appointment_management')) {
             $this->errorMessage = 'An active subscription is required to manage appointment statuses. Please renew your plan.';
             return;
@@ -351,7 +367,7 @@ class DoctorDashboard extends Component
 
         $appointment->update($updateData);
 
-        if (in_array($status, ['confirmed', 'cancelled'], true) && !empty($appointment->patient_email)) {
+        if (in_array($status, ['confirmed', 'cancelled'], true) && !empty($appointment->patient_email) && PlatformSetting::isEnabled('notify_appointment_status')) {
             try {
                 Mail::to($appointment->patient_email)->send(new AppointmentStatusMail($appointment->load('doctor')));
             } catch (\Throwable $e) {
@@ -425,6 +441,18 @@ class DoctorDashboard extends Component
         $this->flashMessage = 'Payment request submitted for administrator verification.';
     }
 
+    public function dismissOnboarding(): void
+    {
+        $this->doctor->update(['onboarding_dismissed' => true]);
+        $this->doctor->refresh();
+    }
+
+    public function reopenOnboarding(): void
+    {
+        $this->doctor->update(['onboarding_dismissed' => false]);
+        $this->doctor->refresh();
+    }
+
     public function logout(): void
     {
         Auth::logout();
@@ -488,6 +516,39 @@ class DoctorDashboard extends Component
             $this->selectedPlanId = $availablePlans->first()->id;
         }
 
+        $onboardingSteps = [
+            [
+                'key' => 'profile',
+                'label' => 'Complete Practice Profile (Bio & Fee)',
+                'done' => !empty($this->doctor->bio) && $this->doctor->consultation_fee !== null,
+                'tab' => 'profile',
+            ],
+            [
+                'key' => 'nch',
+                'label' => 'Submit NCH Verification Documents',
+                'done' => $this->doctor->nch_verification_status !== 'unverified' || $documents->isNotEmpty(),
+                'tab' => 'verification',
+            ],
+            [
+                'key' => 'availability',
+                'label' => 'Configure Weekly Availability',
+                'done' => $availabilities->isNotEmpty(),
+                'tab' => 'availability',
+            ],
+            [
+                'key' => 'subscription',
+                'label' => 'Review Subscription Plan',
+                'done' => $this->doctor->subscriptions()->exists(),
+                'tab' => 'subscription',
+            ],
+        ];
+        $completedSteps = collect($onboardingSteps)->where('done', true)->count();
+        $onboardingProgress = (int) round(($completedSteps / count($onboardingSteps)) * 100);
+
+        if ($onboardingProgress === 100 && $this->doctor->onboarding_completed_at === null) {
+            $this->doctor->update(['onboarding_completed_at' => now()]);
+        }
+
         $cities = ['Karachi', 'Lahore', 'Islamabad', 'Rawalpindi', 'Faisalabad', 'Multan', 'Peshawar', 'Quetta', 'Sialkot', 'Gujranwala'];
 
         return view('livewire.doctor-dashboard', compact(
@@ -507,6 +568,8 @@ class DoctorDashboard extends Component
             'canCustomAvailability',
             'canManageAppointments',
             'canReviewsInsights',
+            'onboardingSteps',
+            'onboardingProgress',
             'cities'
         ));
     }

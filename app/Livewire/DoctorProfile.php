@@ -6,6 +6,7 @@ use App\Mail\AppointmentRequestedMail;
 use App\Models\Appointment;
 use App\Models\Doctor;
 use App\Models\DoctorReview;
+use App\Models\PlatformSetting;
 use App\Models\ReviewReport;
 use App\Services\AppointmentSlotService;
 use Illuminate\Database\QueryException;
@@ -142,7 +143,7 @@ class DoctorProfile extends Component
             return;
         }
 
-        if (!empty($this->doctor->email)) {
+        if (!empty($this->doctor->email) && PlatformSetting::isEnabled('notify_new_appointment')) {
             try {
                 Mail::to($this->doctor->email)->send(new AppointmentRequestedMail($appointment->load('doctor')));
             } catch (\Throwable $e) {

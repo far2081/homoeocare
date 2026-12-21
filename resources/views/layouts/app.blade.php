@@ -1,10 +1,16 @@
+@php
+    $siteSettings = \App\Models\PlatformSetting::allSettings();
+@endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{ $title ?? 'HOMEOCARE Pakistan — Find. Connect. Care.' }}</title>
-    <meta name="description" content="HOMEOCARE Pakistan — Pakistan's Homeopathic Healthcare Network connecting patients with verified homeopathic doctors, clinics, and medical stores.">
+    <title>{{ $title ?? ($siteSettings['platform_name'] . ' — ' . $siteSettings['tagline']) }}</title>
+    <meta name="description" content="{{ $siteSettings['platform_name'] }} — Pakistan's Homeopathic Healthcare Network connecting patients with verified homeopathic doctors, clinics, and medical stores.">
+    @if(!empty($siteSettings['favicon_path']))
+        <link rel="icon" href="{{ asset('storage/' . $siteSettings['favicon_path']) }}">
+    @endif
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -21,19 +27,22 @@
             <div class="flex items-center justify-between h-20">
                 {{-- Brand --}}
                 <a href="{{ route('home') }}" class="flex items-center gap-3 group">
-                    <div class="w-11 h-11 rounded-xl bg-[#123F3B] flex items-center justify-center shadow-sm group-hover:bg-[#16766D] transition-colors">
-                        <svg class="w-6 h-6 text-[#C5A66A]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M12 21c-4.5-2.5-7-6.2-7-10.5C5 6.5 8 3.5 12 3c4 .5 7 3.5 7 7.5 0 4.3-2.5 8-7 10.5z"/>
-                            <path d="M12 8v7"/>
-                            <path d="M8.5 11.5h7"/>
-                        </svg>
-                    </div>
+                    @if(!empty($siteSettings['logo_path']))
+                        <img src="{{ asset('storage/' . $siteSettings['logo_path']) }}" alt="{{ $siteSettings['platform_name'] }}" class="w-11 h-11 rounded-xl object-cover shadow-sm">
+                    @else
+                        <div class="w-11 h-11 rounded-xl bg-[#123F3B] flex items-center justify-center shadow-sm group-hover:bg-[#16766D] transition-colors">
+                            <svg class="w-6 h-6 text-[#C5A66A]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M12 21c-4.5-2.5-7-6.2-7-10.5C5 6.5 8 3.5 12 3c4 .5 7 3.5 7 7.5 0 4.3-2.5 8-7 10.5z"/>
+                                <path d="M12 8v7"/>
+                                <path d="M8.5 11.5h7"/>
+                            </svg>
+                        </div>
+                    @endif
                     <div>
                         <div class="flex items-center gap-1.5">
-                            <span class="text-lg font-bold tracking-tight text-[#123F3B]">HOMEOCARE</span>
-                            <span class="text-xs font-semibold uppercase tracking-widest px-1.5 py-0.5 rounded bg-[#C5A66A]/20 text-[#123F3B]">Pakistan</span>
+                            <span class="text-lg font-bold tracking-tight text-[#123F3B]">{{ $siteSettings['platform_name'] }}</span>
                         </div>
-                        <p class="text-[11px] font-medium tracking-wider uppercase text-[#16766D]">Find. Connect. Care.</p>
+                        <p class="text-[11px] font-medium tracking-wider uppercase text-[#16766D]">{{ $siteSettings['tagline'] }}</p>
                     </div>
                 </a>
 
@@ -107,12 +116,15 @@
                             </svg>
                         </div>
                         <div>
-                            <h3 class="font-bold text-base tracking-tight">HOMEOCARE Pakistan</h3>
-                            <p class="text-xs text-[#C5A66A] uppercase tracking-wider">Find. Connect. Care.</p>
+                            <h3 class="font-bold text-base tracking-tight">{{ $siteSettings['platform_name'] }}</h3>
+                            <p class="text-xs text-[#C5A66A] uppercase tracking-wider">{{ $siteSettings['tagline'] }}</p>
                         </div>
                     </div>
                     <p class="text-sm text-white/75 leading-relaxed">
                         Connecting patients across Pakistan with homeopathic practitioners, trusted clinics, and authentic homeopathic medical stores.
+                    </p>
+                    <p class="text-xs text-white/70">
+                        {{ $siteSettings['contact_email'] }} &bull; {{ $siteSettings['contact_phone'] }}
                     </p>
                 </div>
 

@@ -12,23 +12,27 @@ use App\Models\DoctorReview;
 use App\Models\DoctorSubscription;
 use App\Models\MedicalStore;
 use App\Models\PaymentMethod;
+use App\Models\PlatformSetting;
 use App\Models\ReviewReport;
 use App\Models\SubscriptionPayment;
 use App\Models\SubscriptionPlan;
 use App\Models\SubscriptionSetting;
 use App\Services\SubscriptionService;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
+use Livewire\WithFileUploads;
 use Livewire\WithPagination;
 
 #[Layout('layouts.app')]
 #[Title('Admin Dashboard — HOMEOCARE Pakistan')]
 class AdminDashboard extends Component
 {
-    use WithPagination;
+    use WithPagination, WithFileUploads;
 
     public string $search = '';
     public string $statusFilter = 'all';
@@ -69,6 +73,30 @@ class AdminDashboard extends Component
     // Feature Gating Settings
     public array $gatedFeatures = [];
 
+    // Platform & Notification Settings
+    public string $platformName = '';
+    public string $platformTagline = '';
+    public string $contactEmail = '';
+    public string $contactPhone = '';
+    public string $whatsappContact = '';
+    public string $defaultCurrency = 'PKR';
+    public string $appTimezone = 'UTC';
+    public string $cancellationPolicy = '';
+    public int $defaultAppointmentDuration = 30;
+    public bool $doctorApplicationsEnabled = true;
+    public bool $patientRegistrationEnabled = true;
+    public bool $maintenanceMode = false;
+    public $logoUpload = null;
+    public $faviconUpload = null;
+
+    public bool $notifyNewDoctorApplication = true;
+    public bool $notifyDoctorStatus = true;
+    public bool $notifyNewAppointment = true;
+    public bool $notifyAppointmentStatus = true;
+    public bool $notifyPaymentSubmitted = true;
+    public bool $notifyPaymentStatus = true;
+    public bool $notifySubscriptionExpiry = true;
+
     public function mount(): void
     {
         if (!Auth::check() || Auth::user()->role !== 'admin') {
@@ -77,6 +105,90 @@ class AdminDashboard extends Component
         }
 
         $this->gatedFeatures = SubscriptionSetting::getGatedFeatures();
+        $this->loadPlatformSettings();
+    }
+
+    protected function loadPlatformSettings(): void
+    {
+        $s = PlatformSetting::allSettings();
+        $this->platformName = $s['platform_name'];
+        $this->platformTagline = $s['tagline'];
+        $this->contactEmail = $s['contact_email'];
+        $this->contactPhone = $s['contact_phone'];
+        $this->whatsappContact = $s['whatsapp_contact'];
+        $this->defaultCurrency = $s['default_currency'];
+        $this->appTimezone = $s['app_timezone'];
+        $this->cancellationPolicy = $s['cancellation_policy'];
+        $this->defaultAppointmentDuration = (int) $s['default_appointment_duration'];
+        $this->doctorApplicationsEnabled = $s['doctor_applications_enabled'] === '1';
+        $this->patientRegistrationEnabled = $s['patient_registration_enabled'] === '1';
+        $this->maintenanceMode = $s['maintenance_mode'] === '1';
+
+        $this->notifyNewDoctorApplication = $s['notify_new_doctor_application'] === '1';
+        $this->notifyDoctorStatus = $s['notify_doctor_status'] === '1';
+        $this->notifyNewAppointment = $s['notify_new_appointment'] === '1';
+        $this->notifyAppointmentStatus = $s['notify_appointment_status'] === '1';
+        $this->notifyPaymentSubmitted = $s['notify_payment_submitted'] === '1';
+        $this->notifyPaymentStatus = $s['notify_payment_status'] === '1';
+        $this->notifySubscriptionExpiry = $s['notify_subscription_expiry'] === '1';
+    }
+
+    public function savePlatformSettings(): void
+    {
+        if (!Auth::check() || Auth::user()->role !== 'admin') {
+            abort(403);
+        }
+
+        $validated = $this->validate([
+            'platformName' => 'required|string|min:2|max:120',
+            'platformTagline' => 'required|string|min:2|max:120',
+            'contactEmail' => 'required|email|max:150',
+            'contactPhone' => 'required|string|min:5|max:40',
+            'whatsappContact' => 'nullable|string|max:30',
+            'defaultCurrency' => 'required|string|in:PKR,USD',
+            'appTimezone' => 'required|timezone',
+            'cancellationPolicy' => 'required|string|min:5|max:500',
+            'defaultAppointmentDuration' => 'required|integer|in:15,20,30,45,60',
+            'logoUpload' => 'nullable|image|mimes:png,jpg,jpeg,webp|max:2048',
+            'faviconUpload' => 'nullable|file|mimes:png,ico,jpg,jpeg|max:1024',
+        ]);
+
+        PlatformSetting::set('platform_name', $validated['platformName']);
+        PlatformSetting::set('tagline', $validated['platformTagline']);
+        PlatformSetting::set('contact_email', $validated['contactEmail']);
+        PlatformSetting::set('contact_phone', $validated['contactPhone']);
+        PlatformSetting::set('whatsapp_contact', $validated['whatsappContact'] ?? '');
+        PlatformSetting::set('default_currency', $validated['defaultCurrency']);
+        PlatformSetting::set('app_timezone', $validated['appTimezone']);
+        PlatformSetting::set('cancellation_policy', $validated['cancellationPolicy']);
+        PlatformSetting::set('default_appointment_duration', (string) $validated['defaultAppointmentDuration']);
+        PlatformSetting::set('doctor_applications_enabled', $this->doctorApplicationsEnabled ? '1' : '0');
+        PlatformSetting::set('patient_registration_enabled', $this->patientRegistrationEnabled ? '1' : '0');
+        PlatformSetting::set('maintenance_mode', $this->maintenanceMode ? '1' : '0');
+
+        PlatformSetting::set('notify_new_doctor_application', $this->notifyNewDoctorApplication ? '1' : '0');
+        PlatformSetting::set('notify_doctor_status', $this->notifyDoctorStatus ? '1' : '0');
+        PlatformSetting::set('notify_new_appointment', $this->notifyNewAppointment ? '1' : '0');
+        PlatformSetting::set('notify_appointment_status', $this->notifyAppointmentStatus ? '1' : '0');
+        PlatformSetting::set('notify_payment_submitted', $this->notifyPaymentSubmitted ? '1' : '0');
+        PlatformSetting::set('notify_payment_status', $this->notifyPaymentStatus ? '1' : '0');
+        PlatformSetting::set('notify_subscription_expiry', $this->notifySubscriptionExpiry ? '1' : '0');
+
+        if ($this->logoUpload instanceof UploadedFile) {
+            $ext = strtolower($this->logoUpload->getClientOriginalExtension() ?: 'png');
+            $path = $this->logoUpload->storeAs('branding', 'logo-' . Str::random(8) . '.' . $ext, 'public');
+            PlatformSetting::set('logo_path', $path);
+            $this->logoUpload = null;
+        }
+
+        if ($this->faviconUpload instanceof UploadedFile) {
+            $ext = strtolower($this->faviconUpload->getClientOriginalExtension() ?: 'png');
+            $path = $this->faviconUpload->storeAs('branding', 'favicon-' . Str::random(8) . '.' . $ext, 'public');
+            PlatformSetting::set('favicon_path', $path);
+            $this->faviconUpload = null;
+        }
+
+        $this->flashMessage = 'Platform & notification settings saved successfully.';
     }
 
     public function updatingSearch(): void
@@ -353,7 +465,7 @@ class AdminDashboard extends Component
         // Approving listing does NOT alter NCH verification status — kept strictly separate
         $doctor->update(['application_status' => 'approved']);
 
-        if (!$wasApproved && !empty($doctor->email)) {
+        if (!$wasApproved && !empty($doctor->email) && PlatformSetting::isEnabled('notify_doctor_status')) {
             try {
                 Mail::to($doctor->email)->send(new DoctorApplicationStatusMail($doctor));
             } catch (\Throwable $e) {
@@ -371,7 +483,7 @@ class AdminDashboard extends Component
 
         $doctor->update(['application_status' => 'rejected']);
 
-        if (!$wasRejected && !empty($doctor->email)) {
+        if (!$wasRejected && !empty($doctor->email) && PlatformSetting::isEnabled('notify_doctor_status')) {
             try {
                 Mail::to($doctor->email)->send(new DoctorApplicationStatusMail($doctor));
             } catch (\Throwable $e) {
@@ -579,10 +691,18 @@ class AdminDashboard extends Component
             ? SubscriptionPayment::with(['doctor', 'plan', 'reviewer'])->find($this->viewingPaymentId)
             : null;
 
+        $operationalStats = [
+            'incomplete_onboarding' => Doctor::where('application_status', 'approved')->whereNull('onboarding_completed_at')->count(),
+            'awaiting_nch' => Doctor::where('nch_verification_status', 'pending_review')->count(),
+            'upcoming_appointments' => Appointment::whereDate('preferred_date', '>=', now()->toDateString())->where('status', '!=', 'cancelled')->count(),
+            'expiring_soon' => DoctorSubscription::whereIn('status', ['active', 'trial'])->whereBetween('ends_at', [now(), now()->addDays(7)])->count(),
+        ];
+
         $messages = ContactMessage::latest()->take(20)->get();
 
         return view('livewire.admin-dashboard', compact(
             'stats',
+            'operationalStats',
             'doctors',
             'selectedDoctor',
             'selectedAppointment',

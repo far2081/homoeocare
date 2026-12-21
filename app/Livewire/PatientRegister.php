@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Models\Appointment;
+use App\Models\PlatformSetting;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -30,6 +31,11 @@ class PatientRegister extends Component
 
     public function register(): void
     {
+        if (!PlatformSetting::isEnabled('patient_registration_enabled')) {
+            $this->addError('email', 'Patient registration is currently disabled.');
+            return;
+        }
+
         $validated = $this->validate([
             'name' => 'required|string|min:2|max:120',
             'email' => 'required|email|max:150|unique:users,email',
@@ -61,6 +67,7 @@ class PatientRegister extends Component
 
     public function render()
     {
-        return view('livewire.patient-register');
+        $registrationOpen = PlatformSetting::isEnabled('patient_registration_enabled');
+        return view('livewire.patient-register', compact('registrationOpen'));
     }
 }

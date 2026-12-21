@@ -52,6 +52,26 @@
         </div>
     </div>
 
+    {{-- Operational Overview --}}
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div class="bg-[#F7F5EF] rounded-2xl p-4 border border-[#123F3B]/10">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-[#16766D]">Incomplete Onboarding</span>
+            <p class="text-xl font-bold text-[#123F3B] mt-1">{{ $operationalStats['incomplete_onboarding'] }} <span class="text-xs font-normal text-[#263632]/70">approved doctors</span></p>
+        </div>
+        <div class="bg-[#F7F5EF] rounded-2xl p-4 border border-[#123F3B]/10">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-amber-800">Awaiting NCH Review</span>
+            <p class="text-xl font-bold text-amber-700 mt-1">{{ $operationalStats['awaiting_nch'] }}</p>
+        </div>
+        <div class="bg-[#F7F5EF] rounded-2xl p-4 border border-[#123F3B]/10">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-[#16766D]">Upcoming Appointments</span>
+            <p class="text-xl font-bold text-[#123F3B] mt-1">{{ $operationalStats['upcoming_appointments'] }}</p>
+        </div>
+        <div class="bg-[#F7F5EF] rounded-2xl p-4 border border-[#123F3B]/10">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-red-700">Expiring Within 7 Days</span>
+            <p class="text-xl font-bold text-red-700 mt-1">{{ $operationalStats['expiring_soon'] }}</p>
+        </div>
+    </div>
+
     {{-- Tabs --}}
     <div class="flex flex-wrap gap-2 border-b border-[#123F3B]/10 pb-3">
         <button type="button" wire:click="$set('activeTab', 'doctors')" class="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer {{ $activeTab === 'doctors' ? 'bg-[#123F3B] text-white' : 'bg-white text-[#123F3B] border border-[#123F3B]/15' }}">
@@ -68,6 +88,9 @@
         </button>
         <button type="button" wire:click="$set('activeTab', 'messages')" class="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer {{ $activeTab === 'messages' ? 'bg-[#123F3B] text-white' : 'bg-white text-[#123F3B] border border-[#123F3B]/15' }}">
             Contact Messages ({{ $messages->count() }})
+        </button>
+        <button type="button" wire:click="$set('activeTab', 'settings')" class="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer {{ $activeTab === 'settings' ? 'bg-[#123F3B] text-white' : 'bg-white text-[#123F3B] border border-[#123F3B]/15' }}">
+            Platform Settings
         </button>
     </div>
 
@@ -693,6 +716,105 @@
                 </tbody>
             </table>
         </div>
+    @elseif($activeTab === 'settings')
+        <form wire:submit="savePlatformSettings" class="space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <div class="lg:col-span-7 bg-white rounded-3xl p-6 sm:p-8 border border-[#123F3B]/10 shadow-sm space-y-4">
+                    <h2 class="text-lg font-bold text-[#123F3B]">General & Public Contact Settings</h2>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-[#123F3B] mb-1">Platform Name *</label>
+                            <input type="text" wire:model="platformName" class="w-full rounded-xl border border-[#123F3B]/20 px-3.5 py-2 text-sm">
+                            @error('platformName') <span class="text-xs text-red-600">{{ $message }}</span> @enderror
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-[#123F3B] mb-1">Tagline *</label>
+                            <input type="text" wire:model="platformTagline" class="w-full rounded-xl border border-[#123F3B]/20 px-3.5 py-2 text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-[#123F3B] mb-1">Contact Email *</label>
+                            <input type="email" wire:model="contactEmail" class="w-full rounded-xl border border-[#123F3B]/20 px-3.5 py-2 text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-[#123F3B] mb-1">Contact Phone *</label>
+                            <input type="text" wire:model="contactPhone" class="w-full rounded-xl border border-[#123F3B]/20 px-3.5 py-2 text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-[#123F3B] mb-1">WhatsApp Contact</label>
+                            <input type="text" wire:model="whatsappContact" class="w-full rounded-xl border border-[#123F3B]/20 px-3.5 py-2 text-sm">
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-semibold text-[#123F3B] mb-1">Currency</label>
+                                <select wire:model="defaultCurrency" class="w-full rounded-xl border border-[#123F3B]/20 px-3 py-2 text-sm">
+                                    <option value="PKR">PKR</option>
+                                    <option value="USD">USD</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-[#123F3B] mb-1">Default Slot</label>
+                                <select wire:model="defaultAppointmentDuration" class="w-full rounded-xl border border-[#123F3B]/20 px-3 py-2 text-sm">
+                                    @foreach([15, 20, 30, 45, 60] as $d)
+                                        <option value="{{ $d }}">{{ $d }} min</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-semibold text-[#123F3B] mb-1">Timezone *</label>
+                            <input type="text" wire:model="appTimezone" class="w-full rounded-xl border border-[#123F3B]/20 px-3.5 py-2 text-sm">
+                            @error('appTimezone') <span class="text-xs text-red-600">{{ $message }}</span> @enderror
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-semibold text-[#123F3B] mb-1">Appointment Cancellation Policy *</label>
+                            <textarea wire:model="cancellationPolicy" rows="2" class="w-full rounded-xl border border-[#123F3B]/20 px-3.5 py-2 text-sm"></textarea>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-[#123F3B] mb-1">Platform Logo (PNG/JPG/WEBP)</label>
+                            <input type="file" wire:model="logoUpload" accept=".png,.jpg,.jpeg,.webp" class="w-full text-xs">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-[#123F3B] mb-1">Favicon (PNG/ICO/JPG)</label>
+                            <input type="file" wire:model="faviconUpload" accept=".png,.ico,.jpg,.jpeg" class="w-full text-xs">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="lg:col-span-5 space-y-6">
+                    <div class="bg-white rounded-3xl p-6 border border-[#123F3B]/10 shadow-sm space-y-3">
+                        <h3 class="text-base font-bold text-[#123F3B]">Registration & Maintenance</h3>
+                        <label class="flex items-center gap-2.5 text-xs font-semibold text-[#123F3B]">
+                            <input type="checkbox" wire:model="doctorApplicationsEnabled" class="rounded text-[#16766D]">
+                            Allow New Doctor Applications
+                        </label>
+                        <label class="flex items-center gap-2.5 text-xs font-semibold text-[#123F3B]">
+                            <input type="checkbox" wire:model="patientRegistrationEnabled" class="rounded text-[#16766D]">
+                            Allow New Patient Registrations
+                        </label>
+                        <label class="flex items-center gap-2.5 text-xs font-semibold text-red-700 pt-2 border-t border-[#123F3B]/10">
+                            <input type="checkbox" wire:model="maintenanceMode" class="rounded text-red-600">
+                            Enable Public Maintenance Mode (Admins retain access)
+                        </label>
+                    </div>
+
+                    <div class="bg-white rounded-3xl p-6 border border-[#123F3B]/10 shadow-sm space-y-2.5">
+                        <h3 class="text-base font-bold text-[#123F3B]">Email Notification Preferences</h3>
+                        <p class="text-[11px] text-[#263632]/65">SMTP credentials are managed securely via server environment variables.</p>
+                        <label class="flex items-center gap-2 text-xs text-[#123F3B]"><input type="checkbox" wire:model="notifyNewDoctorApplication"> New Doctor Applications</label>
+                        <label class="flex items-center gap-2 text-xs text-[#123F3B]"><input type="checkbox" wire:model="notifyDoctorStatus"> Doctor Approval / Rejection</label>
+                        <label class="flex items-center gap-2 text-xs text-[#123F3B]"><input type="checkbox" wire:model="notifyNewAppointment"> New Appointment Requests</label>
+                        <label class="flex items-center gap-2 text-xs text-[#123F3B]"><input type="checkbox" wire:model="notifyAppointmentStatus"> Appointment Confirmation / Cancellation</label>
+                        <label class="flex items-center gap-2 text-xs text-[#123F3B]"><input type="checkbox" wire:model="notifyPaymentSubmitted"> Payment Submission</label>
+                        <label class="flex items-center gap-2 text-xs text-[#123F3B]"><input type="checkbox" wire:model="notifyPaymentStatus"> Payment Approval / Rejection</label>
+                        <label class="flex items-center gap-2 text-xs text-[#123F3B]"><input type="checkbox" wire:model="notifySubscriptionExpiry"> Subscription Expiry Reminders</label>
+                    </div>
+
+                    <button type="submit" class="w-full py-3 rounded-xl bg-[#123F3B] text-white text-sm font-semibold hover:bg-[#16766D] cursor-pointer">
+                        Save Platform Settings
+                    </button>
+                </div>
+            </div>
+        </form>
     @else
         <div class="bg-white rounded-2xl border border-[#123F3B]/10 shadow-sm overflow-x-auto">
             <table class="w-full text-left border-collapse">

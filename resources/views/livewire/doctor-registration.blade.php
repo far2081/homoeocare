@@ -7,7 +7,12 @@
         </p>
     </div>
 
-    @if($registered)
+    @if(!$applicationsOpen)
+        <div class="bg-white rounded-3xl p-8 sm:p-10 shadow-sm border border-amber-200 text-center space-y-3">
+            <h2 class="text-xl font-bold text-[#123F3B]">Doctor Applications Temporarily Closed</h2>
+            <p class="text-sm text-[#263632]/75">New practitioner applications are currently paused by the administrator. Please check back later.</p>
+        </div>
+    @elseif($registered)
         <div class="bg-white rounded-3xl p-8 sm:p-10 shadow-sm border border-[#16766D]/30 text-center space-y-5">
             <div class="w-16 h-16 mx-auto rounded-full bg-[#16766D]/15 text-[#16766D] flex items-center justify-center">
                 <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
@@ -107,6 +112,40 @@
                             <label for="reg-areas" class="block text-xs font-semibold text-[#123F3B] mb-1.5">Areas of Practice (comma-separated) *</label>
                             <input id="reg-areas" type="text" wire:model="areas_of_practice" placeholder="e.g. Skin & Eczema, Respiratory & Asthma, Pediatric Care" class="w-full rounded-xl border border-[#123F3B]/20 bg-[#F7F5EF]/40 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#16766D]">
                             @error('areas_of_practice') <span class="text-xs text-red-600 mt-1 block">{{ $message }}</span> @enderror
+                        </div>
+
+                        <div>
+                            <label for="reg-whatsapp" class="block text-xs font-semibold text-[#123F3B] mb-1.5">WhatsApp Number (Optional)</label>
+                            <input id="reg-whatsapp" type="text" wire:model="whatsapp" placeholder="+92 300 1234567" class="w-full rounded-xl border border-[#123F3B]/20 bg-[#F7F5EF]/40 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#16766D]">
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label for="reg-exp" class="block text-xs font-semibold text-[#123F3B] mb-1.5">Experience (Yrs)</label>
+                                <input id="reg-exp" type="number" wire:model="experience_years" min="0" max="70" class="w-full rounded-xl border border-[#123F3B]/20 bg-[#F7F5EF]/40 px-4 py-2.5 text-sm">
+                            </div>
+                            <div>
+                                <label for="reg-fee" class="block text-xs font-semibold text-[#123F3B] mb-1.5">Fee (PKR)</label>
+                                <input id="reg-fee" type="number" wire:model="consultation_fee" min="0" placeholder="1500" class="w-full rounded-xl border border-[#123F3B]/20 bg-[#F7F5EF]/40 px-4 py-2.5 text-sm">
+                            </div>
+                        </div>
+
+                        <div class="sm:col-span-2">
+                            <label for="reg-bio" class="block text-xs font-semibold text-[#123F3B] mb-1.5">Short Professional Biography (Optional)</label>
+                            <textarea id="reg-bio" wire:model="bio" rows="2" placeholder="Brief overview of your practice and clinical focus..." class="w-full rounded-xl border border-[#123F3B]/20 bg-[#F7F5EF]/40 px-4 py-2 text-sm"></textarea>
+                            @error('bio') <span class="text-xs text-red-600 mt-1 block">{{ $message }}</span> @enderror
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-[#123F3B] mb-1.5">NCH Certificate (Optional — PDF/JPG/PNG)</label>
+                            <input type="file" wire:model="nch_certificate" accept=".pdf,.jpg,.jpeg,.png" class="w-full text-xs text-[#263632] file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-[#F7F5EF] file:text-[#123F3B]">
+                            @error('nch_certificate') <span class="text-xs text-red-600 mt-1 block">{{ $message }}</span> @enderror
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-[#123F3B] mb-1.5">Qualification Certificate (Optional — PDF/JPG/PNG)</label>
+                            <input type="file" wire:model="qualification_certificate" accept=".pdf,.jpg,.jpeg,.png" class="w-full text-xs text-[#263632] file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-[#F7F5EF] file:text-[#123F3B]">
+                            @error('qualification_certificate') <span class="text-xs text-red-600 mt-1 block">{{ $message }}</span> @enderror
                         </div>
                     </div>
                 </div>
