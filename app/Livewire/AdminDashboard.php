@@ -6,6 +6,7 @@ use App\Mail\DoctorApplicationStatusMail;
 use App\Mail\NchVerificationStatusMail;
 use App\Models\Appointment;
 use App\Models\Clinic;
+use App\Models\Consultation;
 use App\Models\ContactMessage;
 use App\Models\Doctor;
 use App\Models\DoctorReview;
@@ -13,10 +14,12 @@ use App\Models\DoctorSubscription;
 use App\Models\MedicalStore;
 use App\Models\PaymentMethod;
 use App\Models\PlatformSetting;
+use App\Models\Prescription;
 use App\Models\ReviewReport;
 use App\Models\SubscriptionPayment;
 use App\Models\SubscriptionPlan;
 use App\Models\SubscriptionSetting;
+use App\Models\User;
 use App\Services\SubscriptionService;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
@@ -561,6 +564,24 @@ class AdminDashboard extends Component
         $this->flashMessage = "NCH verification marked as '" . str_replace('_', ' ', $status) . "' for {$doctor->full_name}.";
     }
 
+    public function toggleDoctorAccountSuspension(int $doctorId): void
+    {
+        if (!Auth::check() || Auth::user()->role !== 'admin') {
+            abort(403);
+        }
+
+        $doctor = Doctor::with('user')->findOrFail($doctorId);
+        if (!$doctor->user || $doctor->user->id === Auth::id()) {
+            return;
+        }
+
+        $newState = !$doctor->user->is_suspended;
+        $doctor->user->update(['is_suspended' => $newState]);
+        $this->flashMessage = $newState
+            ? "Account suspended for {$doctor->full_name}."
+            : "Account reactivated for {$doctor->full_name}.";
+    }
+
     public function toggleFeatured(int $id): void
     {
         $doctor = Doctor::findOrFail($id);
@@ -696,6 +717,9 @@ class AdminDashboard extends Component
             'awaiting_nch' => Doctor::where('nch_verification_status', 'pending_review')->count(),
             'upcoming_appointments' => Appointment::whereDate('preferred_date', '>=', now()->toDateString())->where('status', '!=', 'cancelled')->count(),
             'expiring_soon' => DoctorSubscription::whereIn('status', ['active', 'trial'])->whereBetween('ends_at', [now(), now()->addDays(7)])->count(),
+            'total_consultations' => Consultation::count(),
+            'total_prescriptions' => Prescription::count(),
+            'suspended_accounts' => User::where('is_suspended', true)->count(),
         ];
 
         $messages = ContactMessage::latest()->take(20)->get();

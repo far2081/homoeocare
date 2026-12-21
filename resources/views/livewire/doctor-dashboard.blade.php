@@ -120,6 +120,9 @@
         <button type="button" wire:click="$set('activeTab', 'appointments')" class="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer {{ $activeTab === 'appointments' ? 'bg-[#123F3B] text-white' : 'bg-white text-[#123F3B] border border-[#123F3B]/15' }}">
             Schedule & Appointments ({{ $appointments->count() }})
         </button>
+        <button type="button" wire:click="$set('activeTab', 'patients')" class="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer {{ $activeTab === 'patients' ? 'bg-[#123F3B] text-white' : 'bg-white text-[#123F3B] border border-[#123F3B]/15' }}">
+            Patients & Cases ({{ $doctorPatients->count() }})
+        </button>
         <button type="button" wire:click="$set('activeTab', 'availability')" class="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer {{ $activeTab === 'availability' ? 'bg-[#123F3B] text-white' : 'bg-white text-[#123F3B] border border-[#123F3B]/15' }}">
             Availability & Holidays
         </button>
@@ -218,6 +221,206 @@
                     @endforelse
                 </tbody>
             </table>
+        </div>
+    @elseif($activeTab === 'patients')
+        <div class="space-y-6">
+            @if(!$canClinicalRecords)
+                <div class="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+                    <strong>Active Subscription Required:</strong> Creating new consultations, prescriptions, or follow-ups requires an active subscription. Historical records remain accessible.
+                </div>
+            @endif
+
+            {{-- Follow-Up Overview --}}
+            @if($upcomingFollowUps->isNotEmpty() || $overdueFollowUps->isNotEmpty())
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="bg-white rounded-2xl p-4 border border-[#16766D]/25 shadow-sm">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-[#16766D] mb-2">Upcoming Follow-Ups ({{ $upcomingFollowUps->count() }})</h3>
+                        <div class="space-y-1.5 text-xs">
+                            @forelse($upcomingFollowUps->take(5) as $fu)
+                                <div class="flex justify-between">
+                                    <span class="font-semibold text-[#123F3B]">{{ $fu->patient_name }}</span>
+                                    <span class="text-[#263632]/75">{{ $fu->follow_up_date->format('M d, Y') }}</span>
+                                </div>
+                            @empty
+                                <p class="text-[#263632]/65">None scheduled.</p>
+                            @endforelse
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-2xl p-4 border border-red-200 shadow-sm">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-red-700 mb-2">Overdue Follow-Ups ({{ $overdueFollowUps->count() }})</h3>
+                        <div class="space-y-1.5 text-xs">
+                            @forelse($overdueFollowUps->take(5) as $ofu)
+                                <div class="flex justify-between">
+                                    <span class="font-semibold text-[#123F3B]">{{ $ofu->patient_name }}</span>
+                                    <span class="text-red-700">{{ $ofu->follow_up_date->format('M d, Y') }}</span>
+                                </div>
+                            @empty
+                                <p class="text-[#263632]/65">No overdue follow-ups.</p>
+                            @endforelse
+                        </div>
+                    </div>
+                </div>
+            @endif
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                {{-- Left: Doctor's Patient List --}}
+                <div class="lg:col-span-4 bg-white rounded-3xl p-5 border border-[#123F3B]/10 shadow-sm space-y-4">
+                    <div>
+                        <h2 class="text-base font-bold text-[#123F3B]">My Patients</h2>
+                        <input type="text" wire:model.live.debounce.300ms="patientSearch" placeholder="Search patient name or phone..." class="mt-2 w-full rounded-xl border border-[#123F3B]/20 bg-[#F7F5EF]/50 px-3.5 py-2 text-xs">
+                    </div>
+                    <div class="space-y-2 max-h-[500px] overflow-y-auto">
+                        @forelse($doctorPatients as $pat)
+                            <button type="button" wire:click="selectPatient({{ $pat->latest_appointment_id }})" class="w-full text-left p-3 rounded-2xl border transition-colors cursor-pointer {{ $selectedPatientAppointment && $selectedPatientAppointment->patient_name === $pat->patient_name && $selectedPatientAppointment->patient_phone === $pat->patient_phone ? 'bg-[#123F3B] text-white border-[#123F3B]' : 'bg-[#F7F5EF]/60 text-[#123F3B] border-[#123F3B]/10 hover:border-[#16766D]' }}">
+                                <div class="font-bold text-sm">{{ $pat->patient_name }}</div>
+                                <div class="text-[11px] opacity-80">{{ $pat->patient_phone }} &bull; {{ $pat->visits_count }} {{ Str::plural('visit', $pat->visits_count) }}</div>
+                            </button>
+                        @empty
+                            <p class="text-xs text-[#263632]/65">No patients yet. Patients appear here once they book an appointment with you.</p>
+                        @endforelse
+                    </div>
+                </div>
+
+                {{-- Right: Selected Patient Case, Consultations & Prescriptions --}}
+                <div class="lg:col-span-8 space-y-6">
+                    @if(!$selectedPatientAppointment)
+                        <div class="bg-white rounded-3xl p-10 border border-[#123F3B]/10 text-center text-sm text-[#263632]/70">
+                            Select a patient from the list to view appointment history, record a consultation, issue a prescription, or schedule a follow-up.
+                        </div>
+                    @else
+                        <div class="bg-white rounded-3xl p-6 border border-[#123F3B]/10 shadow-sm space-y-5">
+                            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#123F3B]/10 pb-4">
+                                <div>
+                                    <h2 class="text-lg font-bold text-[#123F3B]">{{ $selectedPatientAppointment->patient_name }}</h2>
+                                    <p class="text-xs text-[#263632]/75">{{ $selectedPatientAppointment->patient_phone }} @if($selectedPatientAppointment->patient_email) &bull; {{ $selectedPatientAppointment->patient_email }} @endif</p>
+                                </div>
+                                <span class="text-xs font-semibold text-[#16766D]">{{ $selectedPatientAppointments->count() }} Appointments</span>
+                            </div>
+
+                            {{-- Consultation Form --}}
+                            <form wire:submit="saveConsultation" class="space-y-3 bg-[#F7F5EF]/50 p-4 rounded-2xl border border-[#123F3B]/10">
+                                <h3 class="text-sm font-bold text-[#123F3B]">{{ $editingConsultationId ? 'Edit Consultation Record' : 'New Consultation & Case Record' }}</h3>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="block text-xs font-semibold text-[#123F3B] mb-1">Consultation Date *</label>
+                                        <input type="date" wire:model="consultDate" class="w-full rounded-xl border border-[#123F3B]/20 bg-white px-3 py-2 text-xs">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-semibold text-[#123F3B] mb-1">Follow-Up Date (Optional)</label>
+                                        <input type="date" wire:model="followUpDate" min="{{ now()->toDateString() }}" class="w-full rounded-xl border border-[#123F3B]/20 bg-white px-3 py-2 text-xs">
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-[#123F3B] mb-1">Presenting Complaints *</label>
+                                    <textarea wire:model="presentingComplaints" rows="2" class="w-full rounded-xl border border-[#123F3B]/20 bg-white px-3 py-2 text-xs"></textarea>
+                                    @error('presentingComplaints') <span class="text-xs text-red-600">{{ $message }}</span> @enderror
+                                </div>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="block text-xs font-semibold text-[#123F3B] mb-1">Case History</label>
+                                        <textarea wire:model="caseHistory" rows="2" class="w-full rounded-xl border border-[#123F3B]/20 bg-white px-3 py-2 text-xs"></textarea>
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-semibold text-[#123F3B] mb-1">Observations & Assessment</label>
+                                        <textarea wire:model="observations" rows="2" class="w-full rounded-xl border border-[#123F3B]/20 bg-white px-3 py-2 text-xs"></textarea>
+                                    </div>
+                                </div>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="block text-xs font-semibold text-[#123F3B] mb-1">Consultation Notes</label>
+                                        <textarea wire:model="consultationNotes" rows="2" class="w-full rounded-xl border border-[#123F3B]/20 bg-white px-3 py-2 text-xs"></textarea>
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-semibold text-[#123F3B] mb-1">Follow-Up Instructions</label>
+                                        <textarea wire:model="followUpInstructions" rows="2" class="w-full rounded-xl border border-[#123F3B]/20 bg-white px-3 py-2 text-xs"></textarea>
+                                    </div>
+                                </div>
+                                <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                                    <label class="inline-flex items-center gap-2 text-xs text-[#123F3B]">
+                                        <input type="checkbox" wire:model="shareWithPatient" class="rounded text-[#16766D]">
+                                        Share consultation summary with patient
+                                    </label>
+                                    <button type="submit" class="px-4 py-2 rounded-xl bg-[#123F3B] text-white text-xs font-semibold hover:bg-[#16766D] cursor-pointer">
+                                        {{ $editingConsultationId ? 'Update Consultation' : 'Save Consultation' }}
+                                    </button>
+                                </div>
+                            </form>
+
+                            {{-- Doctor-Controlled Prescription Form --}}
+                            <form wire:submit="savePrescription" class="space-y-3 bg-[#F7F5EF]/50 p-4 rounded-2xl border border-[#123F3B]/10">
+                                <h3 class="text-sm font-bold text-[#123F3B]">Issue Prescription (Doctor-Entered)</h3>
+                                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                    <div>
+                                        <label class="block text-xs font-semibold text-[#123F3B] mb-1">Medicine Name *</label>
+                                        <input type="text" wire:model="rxMedicine" placeholder="Enter remedy name" class="w-full rounded-xl border border-[#123F3B]/20 bg-white px-3 py-2 text-xs">
+                                        @error('rxMedicine') <span class="text-xs text-red-600">{{ $message }}</span> @enderror
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-semibold text-[#123F3B] mb-1">Potency / Details</label>
+                                        <input type="text" wire:model="rxPotency" placeholder="e.g. 30C / 200C" class="w-full rounded-xl border border-[#123F3B]/20 bg-white px-3 py-2 text-xs">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-semibold text-[#123F3B] mb-1">Dosage *</label>
+                                        <input type="text" wire:model="rxDosage" placeholder="e.g. 5 drops twice daily" class="w-full rounded-xl border border-[#123F3B]/20 bg-white px-3 py-2 text-xs">
+                                        @error('rxDosage') <span class="text-xs text-red-600">{{ $message }}</span> @enderror
+                                    </div>
+                                </div>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <input type="text" wire:model="rxInstructions" placeholder="Instructions (optional)" class="w-full rounded-xl border border-[#123F3B]/20 bg-white px-3 py-2 text-xs">
+                                    <input type="text" wire:model="rxNotes" placeholder="Additional doctor notes (optional)" class="w-full rounded-xl border border-[#123F3B]/20 bg-white px-3 py-2 text-xs">
+                                </div>
+                                <div class="flex justify-end">
+                                    <button type="submit" class="px-4 py-2 rounded-xl bg-[#16766D] text-white text-xs font-semibold hover:bg-[#123F3B] cursor-pointer">
+                                        Save Prescription
+                                    </button>
+                                </div>
+                            </form>
+
+                            {{-- Consultation History --}}
+                            <div class="space-y-2">
+                                <h3 class="text-xs font-bold uppercase tracking-wider text-[#16766D]">Consultation History ({{ $selectedPatientConsultations->count() }})</h3>
+                                @forelse($selectedPatientConsultations as $c)
+                                    <div class="p-3.5 rounded-xl border border-[#123F3B]/10 text-xs space-y-1.5">
+                                        <div class="flex flex-wrap items-center justify-between gap-2">
+                                            <span class="font-bold text-[#123F3B]">{{ $c->consultation_date->format('M d, Y') }} &bull; {{ ucfirst(str_replace('_', ' ', $c->status)) }}</span>
+                                            <div class="flex gap-2">
+                                                <button type="button" wire:click="editConsultation({{ $c->id }})" class="text-[#16766D] font-semibold underline cursor-pointer">Edit</button>
+                                                @if($c->follow_up_date && !$c->follow_up_appointment_id)
+                                                    <button type="button" wire:click="scheduleFollowUpAppointment({{ $c->id }})" class="px-2.5 py-1 rounded-lg bg-[#C5A66A] text-[#123F3B] font-semibold cursor-pointer">
+                                                        Book Follow-Up ({{ $c->follow_up_date->format('M d') }})
+                                                    </button>
+                                                @elseif($c->followUpAppointment)
+                                                    <span class="text-[#16766D] font-semibold">Follow-Up Booked ({{ $c->followUpAppointment->preferred_date->format('M d') }})</span>
+                                                @endif
+                                            </div>
+                                        </div>
+                                        <p><strong>Complaints:</strong> {{ $c->presenting_complaints }}</p>
+                                        @if($c->consultation_notes)<p><strong>Notes:</strong> {{ $c->consultation_notes }}</p>@endif
+                                    </div>
+                                @empty
+                                    <p class="text-xs text-[#263632]/65">No consultations recorded yet.</p>
+                                @endforelse
+                            </div>
+
+                            {{-- Prescriptions History --}}
+                            <div class="space-y-2">
+                                <h3 class="text-xs font-bold uppercase tracking-wider text-[#16766D]">Prescriptions ({{ $selectedPatientPrescriptions->count() }})</h3>
+                                @forelse($selectedPatientPrescriptions as $rx)
+                                    <div class="flex items-center justify-between p-3 rounded-xl border border-[#123F3B]/10 text-xs">
+                                        <div>
+                                            <span class="font-bold text-[#123F3B]">Rx #{{ $rx->id }}</span> &bull; {{ $rx->prescription_date->format('M d, Y') }}
+                                            <span class="text-[#263632]/75 ml-1">({{ $rx->items[0]['medicine'] ?? 'Prescription' }})</span>
+                                        </div>
+                                        <a href="{{ route('prescriptions.print', $rx) }}" target="_blank" class="px-3 py-1 rounded-lg bg-[#F7F5EF] text-[#123F3B] font-semibold hover:bg-[#123F3B] hover:text-white">Print</a>
+                                    </div>
+                                @empty
+                                    <p class="text-xs text-[#263632]/65">No prescriptions issued yet.</p>
+                                @endforelse
+                            </div>
+                        </div>
+                    @endif
+                </div>
+            </div>
         </div>
     @elseif($activeTab === 'availability')
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">

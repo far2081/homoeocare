@@ -3,8 +3,11 @@
 namespace App\Livewire;
 
 use App\Mail\AppointmentStatusMail;
+use App\Mail\ClinicalUpdateMail;
 use App\Mail\NchVerificationStatusMail;
 use App\Models\Appointment;
+use App\Models\ClinicalAuditLog;
+use App\Models\Consultation;
 use App\Models\Doctor;
 use App\Models\DoctorAvailability;
 use App\Models\DoctorReview;
@@ -12,12 +15,16 @@ use App\Models\DoctorUnavailability;
 use App\Models\DoctorVerificationDocument;
 use App\Models\PaymentMethod;
 use App\Models\PlatformSetting;
+use App\Models\Prescription;
 use App\Models\SubscriptionPayment;
 use App\Models\SubscriptionPlan;
+use App\Services\AppointmentSlotService;
 use App\Services\SubscriptionService;
 use Carbon\Carbon;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Layout;
@@ -76,6 +83,31 @@ class DoctorDashboard extends Component
     public string $transactionReference = '';
     public $paymentProof = null;
 
+    // Patient & Clinical Management fields
+    public string $patientSearch = '';
+    public ?int $selectedPatientAppointmentId = null;
+    public ?int $editingConsultationId = null;
+    public string $consultDate = '';
+    public string $presentingComplaints = '';
+    public string $caseHistory = '';
+    public string $observations = '';
+    public string $assessment = '';
+    public string $consultationNotes = '';
+    public string $followUpDate = '';
+    public string $followUpInstructions = '';
+    public bool $shareWithPatient = true;
+
+    // Prescription fields (doctor-entered only)
+    public ?int $rxConsultationId = null;
+    public string $rxMedicine = '';
+    public string $rxPotency = '';
+    public string $rxDosage = '';
+    public string $rxInstructions = '';
+    public string $rxNotes = '';
+
+    // Follow-up booking slot
+    public string $followUpSlotStart = '';
+
     public function mount(): void
     {
         $user = Auth::user();
@@ -88,6 +120,7 @@ class DoctorDashboard extends Component
         $this->doctor = $doctor;
         $this->scheduleDate = now(config('app.timezone', 'UTC'))->format('Y-m-d');
         $this->unavailable_date = now(config('app.timezone', 'UTC'))->addDay()->format('Y-m-d');
+        $this->consultDate = now(config('app.timezone', 'UTC'))->format('Y-m-d');
         $this->fillProfileFields();
     }
 
@@ -447,6 +480,311 @@ class DoctorDashboard extends Component
         $this->doctor->refresh();
     }
 
+    public function selectPatient(int $appointmentId): void
+    {
+        $appointment = Appointment::where('id', $appointmentId)
+            ->where('doctor_id', $this->doctor->id)
+            ->firstOrFail();
+
+        $this->selectedPatientAppointmentId = $appointment->id;
+        $this->editingConsultationId = null;
+        $this->reset(['presentingComplaints', 'caseHistory', 'observations', 'assessment', 'consultationNotes', 'followUpDate', 'followUpInstructions', 'rxMedicine', 'rxPotency', 'rxDosage', 'rxInstructions', 'rxNotes']);
+        $this->consultDate = now(config('app.timezone', 'UTC'))->format('Y-m-d');
+        $this->shareWithPatient = true;
+    }
+
+    public function editConsultation(int $consultationId): void
+    {
+        $consult = Consultation::where('id', $consultationId)
+            ->where('doctor_id', $this->doctor->id)
+            ->firstOrFail();
+
+        $this->editingConsultationId = $consult->id;
+        $this->consultDate = $consult->consultation_date->format('Y-m-d');
+        $this->presentingComplaints = $consult->presenting_complaints;
+        $this->caseHistory = $consult->case_history ?? '';
+        $this->observations = $consult->observations ?? '';
+        $this->assessment = $consult->assessment ?? '';
+        $this->consultationNotes = $consult->consultation_notes ?? '';
+        $this->followUpDate = $consult->follow_up_date ? $consult->follow_up_date->format('Y-m-d') : '';
+        $this->followUpInstructions = $consult->follow_up_instructions ?? '';
+        $this->shareWithPatient = $consult->is_shared_with_patient;
+    }
+
+    public function saveConsultation(): void
+    {
+        if ($this->doctor->application_status !== 'approved') {
+            $this->errorMessage = 'Your directory application must be approved before creating consultation records.';
+            return;
+        }
+
+        if (!app(SubscriptionService::class)->canAccessFeature($this->doctor, 'clinical_records')) {
+            $this->errorMessage = 'An active subscription is required to create or update clinical records. Please renew your plan.';
+            return;
+        }
+
+        if (!$this->selectedPatientAppointmentId) {
+            return;
+        }
+
+        $validated = $this->validate([
+            'consultDate' => 'required|date',
+            'presentingComplaints' => 'required|string|min:3|max:2000',
+            'caseHistory' => 'nullable|string|max:3000',
+            'observations' => 'nullable|string|max:2000',
+            'assessment' => 'nullable|string|max:2000',
+            'consultationNotes' => 'nullable|string|max:3000',
+            'followUpDate' => 'nullable|date|after_or_equal:today',
+            'followUpInstructions' => 'nullable|string|max:1000',
+        ]);
+
+        $appointment = Appointment::where('id', $this->selectedPatientAppointmentId)
+            ->where('doctor_id', $this->doctor->id)
+            ->firstOrFail();
+
+        $consultation = DB::transaction(function () use ($validated, $appointment) {
+            $payload = [
+                'doctor_id' => $this->doctor->id,
+                'patient_user_id' => $appointment->user_id,
+                'appointment_id' => $appointment->id,
+                'patient_name' => $appointment->patient_name,
+                'patient_phone' => $appointment->patient_phone,
+                'consultation_date' => $validated['consultDate'],
+                'presenting_complaints' => $validated['presentingComplaints'],
+                'case_history' => $validated['caseHistory'] ?: null,
+                'observations' => $validated['observations'] ?: null,
+                'assessment' => $validated['assessment'] ?: null,
+                'consultation_notes' => $validated['consultationNotes'] ?: null,
+                'follow_up_date' => $validated['followUpDate'] ?: null,
+                'follow_up_instructions' => $validated['followUpInstructions'] ?: null,
+                'is_shared_with_patient' => $this->shareWithPatient,
+                'status' => $validated['followUpDate'] ? 'follow_up_scheduled' : 'completed',
+            ];
+
+            if ($this->editingConsultationId) {
+                $consult = Consultation::where('id', $this->editingConsultationId)
+                    ->where('doctor_id', $this->doctor->id)
+                    ->firstOrFail();
+                $consult->update($payload);
+                $action = 'updated';
+            } else {
+                $consult = Consultation::create($payload);
+                $action = 'created';
+            }
+
+            ClinicalAuditLog::create([
+                'doctor_id' => $this->doctor->id,
+                'actor_user_id' => Auth::id(),
+                'record_type' => 'consultation',
+                'record_id' => $consult->id,
+                'action' => $action,
+                'summary' => ucfirst($action) . ' consultation for ' . $appointment->patient_name,
+            ]);
+
+            return $consult;
+        });
+
+        if ($this->shareWithPatient && !empty($appointment->patient_email) && PlatformSetting::isEnabled('notify_appointment_status')) {
+            try {
+                Mail::to($appointment->patient_email)->send(new ClinicalUpdateMail(
+                    $this->doctor,
+                    $appointment->patient_name,
+                    $consultation->follow_up_date ? 'follow_up' : 'consultation',
+                    $consultation->follow_up_date?->format('M d, Y')
+                ));
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
+        $this->editingConsultationId = null;
+        $this->rxConsultationId = $consultation->id;
+        $this->reset(['presentingComplaints', 'caseHistory', 'observations', 'assessment', 'consultationNotes', 'followUpDate', 'followUpInstructions']);
+        $this->errorMessage = '';
+        $this->flashMessage = 'Consultation record saved securely.';
+    }
+
+    public function scheduleFollowUpAppointment(int $consultationId, ?string $slotStart = null): void
+    {
+        if ($this->doctor->application_status !== 'approved') {
+            $this->errorMessage = 'Your directory application must be approved before scheduling follow-ups.';
+            return;
+        }
+
+        if (!app(SubscriptionService::class)->canAccessFeature($this->doctor, 'clinical_records')) {
+            $this->errorMessage = 'An active subscription is required to schedule follow-up appointments.';
+            return;
+        }
+
+        $consult = Consultation::with('appointment')
+            ->where('id', $consultationId)
+            ->where('doctor_id', $this->doctor->id)
+            ->firstOrFail();
+
+        if (!$consult->follow_up_date) {
+            $this->errorMessage = 'Please set a follow-up date on the consultation first.';
+            return;
+        }
+
+        if ($consult->follow_up_appointment_id) {
+            $this->errorMessage = 'A follow-up appointment is already scheduled for this consultation.';
+            return;
+        }
+
+        $dateStr = $consult->follow_up_date->format('Y-m-d');
+        $slotService = app(AppointmentSlotService::class);
+
+        try {
+            $followUpAppt = DB::transaction(function () use ($consult, $dateStr, $slotStart, $slotService) {
+                $lockedDoctor = Doctor::where('id', $this->doctor->id)->lockForUpdate()->firstOrFail();
+                $slotData = $slotService->getSlotsForDate($lockedDoctor, $dateStr);
+
+                $chosen = null;
+                if ($slotStart) {
+                    $chosen = $slotService->findAvailableSlot($lockedDoctor, $dateStr, $slotStart);
+                } else {
+                    $chosen = $slotData['available'][0] ?? null;
+                }
+
+                if (!$chosen) {
+                    return null;
+                }
+
+                $appt = Appointment::create([
+                    'doctor_id' => $lockedDoctor->id,
+                    'user_id' => $consult->patient_user_id,
+                    'patient_name' => $consult->patient_name,
+                    'patient_phone' => $consult->patient_phone ?? ($consult->appointment?->patient_phone ?? 'N/A'),
+                    'patient_email' => $consult->appointment?->patient_email,
+                    'preferred_date' => $dateStr,
+                    'preferred_time' => $chosen['label'],
+                    'slot_start_time' => $chosen['start'],
+                    'slot_end_time' => $chosen['end'],
+                    'active_slot_key' => $lockedDoctor->id . '|' . $dateStr . '|' . $chosen['start'],
+                    'notes' => 'Follow-up visit' . ($consult->follow_up_instructions ? ': ' . $consult->follow_up_instructions : ''),
+                    'status' => 'confirmed',
+                ]);
+
+                $consult->update([
+                    'follow_up_appointment_id' => $appt->id,
+                    'status' => 'follow_up_scheduled',
+                ]);
+
+                ClinicalAuditLog::create([
+                    'doctor_id' => $lockedDoctor->id,
+                    'actor_user_id' => Auth::id(),
+                    'record_type' => 'consultation',
+                    'record_id' => $consult->id,
+                    'action' => 'follow_up_scheduled',
+                    'summary' => "Scheduled follow-up appointment #{$appt->id} for {$dateStr}",
+                ]);
+
+                return $appt;
+            });
+        } catch (QueryException) {
+            $this->errorMessage = 'That follow-up time slot is already booked. Please choose another date or slot.';
+            return;
+        }
+
+        if (!$followUpAppt) {
+            $this->errorMessage = 'No available consultation slots on the selected follow-up date.';
+            return;
+        }
+
+        if (!empty($followUpAppt->patient_email) && PlatformSetting::isEnabled('notify_appointment_status')) {
+            try {
+                Mail::to($followUpAppt->patient_email)->send(new ClinicalUpdateMail(
+                    $this->doctor,
+                    $followUpAppt->patient_name,
+                    'follow_up',
+                    $followUpAppt->preferred_date->format('M d, Y')
+                ));
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
+        $this->errorMessage = '';
+        $this->flashMessage = "Follow-up appointment confirmed for {$followUpAppt->preferred_date->format('M d, Y')} ({$followUpAppt->preferred_time}).";
+    }
+
+    public function savePrescription(): void
+    {
+        if ($this->doctor->application_status !== 'approved') {
+            $this->errorMessage = 'Your directory application must be approved before issuing prescriptions.';
+            return;
+        }
+
+        if (!app(SubscriptionService::class)->canAccessFeature($this->doctor, 'clinical_records')) {
+            $this->errorMessage = 'An active subscription is required to create prescriptions. Please renew your plan.';
+            return;
+        }
+
+        if (!$this->selectedPatientAppointmentId) {
+            return;
+        }
+
+        $validated = $this->validate([
+            'rxMedicine' => 'required|string|min:2|max:150',
+            'rxPotency' => 'nullable|string|max:80',
+            'rxDosage' => 'required|string|min:2|max:200',
+            'rxInstructions' => 'nullable|string|max:300',
+            'rxNotes' => 'nullable|string|max:1000',
+        ]);
+
+        $appointment = Appointment::where('id', $this->selectedPatientAppointmentId)
+            ->where('doctor_id', $this->doctor->id)
+            ->firstOrFail();
+
+        if ($this->rxConsultationId) {
+            Consultation::where('id', $this->rxConsultationId)
+                ->where('doctor_id', $this->doctor->id)
+                ->firstOrFail();
+        }
+
+        DB::transaction(function () use ($validated, $appointment) {
+            $prescription = Prescription::create([
+                'consultation_id' => $this->rxConsultationId,
+                'doctor_id' => $this->doctor->id,
+                'patient_user_id' => $appointment->user_id,
+                'patient_name' => $appointment->patient_name,
+                'prescription_date' => now(config('app.timezone', 'UTC'))->toDateString(),
+                'items' => [[
+                    'medicine' => trim($validated['rxMedicine']),
+                    'potency' => trim($validated['rxPotency'] ?? ''),
+                    'dosage' => trim($validated['rxDosage']),
+                    'instructions' => trim($validated['rxInstructions'] ?? ''),
+                ]],
+                'notes' => $validated['rxNotes'] ? trim($validated['rxNotes']) : null,
+            ]);
+
+            ClinicalAuditLog::create([
+                'doctor_id' => $this->doctor->id,
+                'actor_user_id' => Auth::id(),
+                'record_type' => 'prescription',
+                'record_id' => $prescription->id,
+                'action' => 'created',
+                'summary' => 'Issued prescription #' . $prescription->id . ' for ' . $appointment->patient_name,
+            ]);
+        });
+
+        if (!empty($appointment->patient_email) && PlatformSetting::isEnabled('notify_appointment_status')) {
+            try {
+                Mail::to($appointment->patient_email)->send(new ClinicalUpdateMail(
+                    $this->doctor,
+                    $appointment->patient_name,
+                    'prescription'
+                ));
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
+        $this->reset(['rxMedicine', 'rxPotency', 'rxDosage', 'rxInstructions', 'rxNotes']);
+        $this->errorMessage = '';
+        $this->flashMessage = 'Prescription saved and linked to patient record.';
+    }
+
     public function reopenOnboarding(): void
     {
         $this->doctor->update(['onboarding_dismissed' => false]);
@@ -508,6 +846,79 @@ class DoctorDashboard extends Component
         $canCustomAvailability = $subService->canAccessFeature($this->doctor, 'custom_availability');
         $canManageAppointments = $subService->canAccessFeature($this->doctor, 'appointment_management');
         $canReviewsInsights = $subService->canAccessFeature($this->doctor, 'reviews_insights');
+        $canClinicalRecords = $subService->canAccessFeature($this->doctor, 'clinical_records');
+
+        // Doctor's own patients derived from legitimate appointments
+        $patientRecordsQuery = $this->doctor->appointments()
+            ->selectRaw('MAX(id) as latest_appointment_id, patient_name, patient_phone, MAX(patient_email) as patient_email, MAX(user_id) as user_id, COUNT(*) as visits_count, MAX(preferred_date) as last_visit_date')
+            ->groupBy('patient_name', 'patient_phone');
+
+        if ($this->patientSearch !== '') {
+            $term = '%' . trim($this->patientSearch) . '%';
+            $patientRecordsQuery->having('patient_name', 'like', $term)
+                ->orHaving('patient_phone', 'like', $term);
+        }
+
+        $doctorPatients = $patientRecordsQuery->orderByDesc('last_visit_date')->get();
+
+        $selectedPatientAppointment = $this->selectedPatientAppointmentId
+            ? Appointment::where('id', $this->selectedPatientAppointmentId)->where('doctor_id', $this->doctor->id)->first()
+            : null;
+
+        $selectedPatientAppointments = collect();
+        $selectedPatientConsultations = collect();
+        $selectedPatientPrescriptions = collect();
+
+        if ($selectedPatientAppointment) {
+            $selectedPatientAppointments = $this->doctor->appointments()
+                ->where(function ($q) use ($selectedPatientAppointment) {
+                    if ($selectedPatientAppointment->user_id) {
+                        $q->where('user_id', $selectedPatientAppointment->user_id);
+                    } else {
+                        $q->where('patient_name', $selectedPatientAppointment->patient_name)
+                          ->where('patient_phone', $selectedPatientAppointment->patient_phone);
+                    }
+                })
+                ->orderByDesc('preferred_date')
+                ->get();
+
+            $selectedPatientConsultations = Consultation::with('followUpAppointment')
+                ->where('doctor_id', $this->doctor->id)
+                ->where(function ($q) use ($selectedPatientAppointment) {
+                    if ($selectedPatientAppointment->user_id) {
+                        $q->where('patient_user_id', $selectedPatientAppointment->user_id);
+                    } else {
+                        $q->where('patient_name', $selectedPatientAppointment->patient_name)
+                          ->where('patient_phone', $selectedPatientAppointment->patient_phone);
+                    }
+                })
+                ->orderByDesc('consultation_date')
+                ->get();
+
+            $selectedPatientPrescriptions = Prescription::where('doctor_id', $this->doctor->id)
+                ->where(function ($q) use ($selectedPatientAppointment) {
+                    if ($selectedPatientAppointment->user_id) {
+                        $q->where('patient_user_id', $selectedPatientAppointment->user_id);
+                    } else {
+                        $q->where('patient_name', $selectedPatientAppointment->patient_name);
+                    }
+                })
+                ->orderByDesc('prescription_date')
+                ->get();
+        }
+
+        $upcomingFollowUps = Consultation::where('doctor_id', $this->doctor->id)
+            ->whereNotNull('follow_up_date')
+            ->whereDate('follow_up_date', '>=', $today)
+            ->orderBy('follow_up_date')
+            ->get();
+
+        $overdueFollowUps = Consultation::where('doctor_id', $this->doctor->id)
+            ->whereNotNull('follow_up_date')
+            ->whereDate('follow_up_date', '<', $today)
+            ->whereNull('follow_up_appointment_id')
+            ->orderBy('follow_up_date')
+            ->get();
 
         if ($this->selectedPaymentMethod === '' && $paymentMethods->isNotEmpty()) {
             $this->selectedPaymentMethod = $paymentMethods->first()->name;
@@ -568,6 +979,14 @@ class DoctorDashboard extends Component
             'canCustomAvailability',
             'canManageAppointments',
             'canReviewsInsights',
+            'canClinicalRecords',
+            'doctorPatients',
+            'selectedPatientAppointment',
+            'selectedPatientAppointments',
+            'selectedPatientConsultations',
+            'selectedPatientPrescriptions',
+            'upcomingFollowUps',
+            'overdueFollowUps',
             'onboardingSteps',
             'onboardingProgress',
             'cities'

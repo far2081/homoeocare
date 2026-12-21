@@ -40,10 +40,13 @@ class DoctorLogin extends Component
         }
 
         if (Auth::attempt(['email' => $this->email, 'password' => $this->password])) {
-            if (Auth::user()->role !== 'doctor') {
+            if (Auth::user()->role !== 'doctor' || Auth::user()->is_suspended) {
+                $suspended = Auth::user()->is_suspended;
                 Auth::logout();
                 RateLimiter::hit($throttleKey, 60);
-                $this->errorMessage = 'Invalid credentials or insufficient permissions.';
+                $this->errorMessage = $suspended
+                    ? 'Your account has been suspended. Please contact HOMEOCARE support.'
+                    : 'Invalid credentials or insufficient permissions.';
                 return;
             }
 

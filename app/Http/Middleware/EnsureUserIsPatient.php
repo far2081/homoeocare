@@ -15,8 +15,8 @@ class EnsureUserIsPatient
             return redirect()->route('patient.login');
         }
 
-        if (Auth::user()->role !== 'patient') {
-            abort(403, 'Unauthorized access.');
+        if (Auth::user()->role !== 'patient' || Auth::user()->is_suspended) {
+            abort(403, 'Unauthorized or suspended account.');
         }
 
         return $next($request);

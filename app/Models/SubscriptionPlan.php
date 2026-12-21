@@ -36,6 +36,7 @@ class SubscriptionPlan extends Model
         'custom_availability' => 'Custom Weekly Availability & Holidays',
         'appointment_management' => 'Confirm & Complete Appointments',
         'reviews_insights' => 'Patient Reviews & Ratings Insights',
+        'clinical_records' => 'Consultations, Prescriptions & Follow-Ups',
     ];
 
     public function subscriptions(): HasMany

@@ -15,8 +15,8 @@ class EnsureUserIsDoctor
             return redirect()->route('doctor.login');
         }
 
-        if (Auth::user()->role !== 'doctor') {
-            abort(403, 'Unauthorized access.');
+        if (Auth::user()->role !== 'doctor' || Auth::user()->is_suspended) {
+            abort(403, 'Unauthorized or suspended account.');
         }
 
         return $next($request);

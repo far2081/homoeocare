@@ -1014,6 +1014,11 @@
                     <button type="button" wire:click="toggleFeatured({{ $selectedDoctor->id }})" class="px-4 py-2 rounded-xl border border-[#C5A66A] text-[#123F3B] text-xs font-semibold hover:bg-[#C5A66A]/15 cursor-pointer">
                         {{ $selectedDoctor->is_featured ? 'Remove from Featured' : 'Feature on Homepage' }}
                     </button>
+                    @if($selectedDoctor->user)
+                        <button type="button" wire:click="toggleDoctorAccountSuspension({{ $selectedDoctor->id }})" class="px-4 py-2 rounded-xl border border-red-300 text-red-700 text-xs font-semibold hover:bg-red-50 cursor-pointer">
+                            {{ $selectedDoctor->user->is_suspended ? 'Reactivate Account' : 'Suspend Account' }}
+                        </button>
+                    @endif
                 </div>
             </div>
         </div>

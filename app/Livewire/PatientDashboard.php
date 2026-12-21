@@ -3,7 +3,9 @@
 namespace App\Livewire;
 
 use App\Models\Appointment;
+use App\Models\Consultation;
 use App\Models\DoctorReview;
+use App\Models\Prescription;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -233,6 +235,32 @@ class PatientDashboard extends Component
             ? Appointment::with('doctor')->where('id', $this->viewingAppointmentId)->where('user_id', $userId)->first()
             : null;
 
-        return view('livewire.patient-dashboard', compact('stats', 'appointments', 'selectedAppointment'));
+        $sharedConsultations = Consultation::with(['doctor', 'followUpAppointment'])
+            ->where('patient_user_id', $userId)
+            ->where('is_shared_with_patient', true)
+            ->orderByDesc('consultation_date')
+            ->get();
+
+        $myPrescriptions = Prescription::with('doctor')
+            ->where('patient_user_id', $userId)
+            ->orderByDesc('prescription_date')
+            ->get();
+
+        $upcomingFollowUps = Consultation::with('doctor')
+            ->where('patient_user_id', $userId)
+            ->where('is_shared_with_patient', true)
+            ->whereNotNull('follow_up_date')
+            ->whereDate('follow_up_date', '>=', $today)
+            ->orderBy('follow_up_date')
+            ->get();
+
+        return view('livewire.patient-dashboard', compact(
+            'stats',
+            'appointments',
+            'selectedAppointment',
+            'sharedConsultations',
+            'myPrescriptions',
+            'upcomingFollowUps'
+        ));
     }
 }

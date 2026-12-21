@@ -62,6 +62,9 @@
         <button type="button" wire:click="$set('activeTab', 'history')" class="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer {{ $activeTab === 'history' ? 'bg-[#123F3B] text-white' : 'bg-white text-[#123F3B] border border-[#123F3B]/15' }}">
             Appointment History
         </button>
+        <button type="button" wire:click="$set('activeTab', 'clinical')" class="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer {{ $activeTab === 'clinical' ? 'bg-[#123F3B] text-white' : 'bg-white text-[#123F3B] border border-[#123F3B]/15' }}">
+            Consultations & Prescriptions ({{ $myPrescriptions->count() }})
+        </button>
         <button type="button" wire:click="$set('activeTab', 'profile')" class="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer {{ $activeTab === 'profile' ? 'bg-[#123F3B] text-white' : 'bg-white text-[#123F3B] border border-[#123F3B]/15' }}">
             My Profile
         </button>
@@ -145,6 +148,56 @@
                     @endforelse
                 </tbody>
             </table>
+        </div>
+    @elseif($activeTab === 'clinical')
+        <div class="space-y-6">
+            @if($upcomingFollowUps->isNotEmpty())
+                <div class="bg-[#16766D]/10 border border-[#16766D]/25 rounded-2xl p-5 space-y-2">
+                    <h2 class="text-sm font-bold text-[#123F3B]">Upcoming Follow-Ups</h2>
+                    @foreach($upcomingFollowUps as $fu)
+                        <div class="text-xs text-[#263632]">
+                            <strong>{{ $fu->follow_up_date->format('M d, Y') }}</strong> &mdash; {{ $fu->doctor?->full_name }}
+                            @if($fu->follow_up_instructions) ({{ $fu->follow_up_instructions }}) @endif
+                        </div>
+                    @endforeach
+                </div>
+            @endif
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="bg-white rounded-3xl p-6 border border-[#123F3B]/10 shadow-sm space-y-4">
+                    <h2 class="text-lg font-bold text-[#123F3B]">Shared Consultations ({{ $sharedConsultations->count() }})</h2>
+                    @forelse($sharedConsultations as $c)
+                        <div class="p-4 rounded-2xl bg-[#F7F5EF]/60 border border-[#123F3B]/10 text-xs space-y-1.5">
+                            <div class="flex justify-between font-semibold text-[#123F3B]">
+                                <span>{{ $c->doctor?->full_name }}</span>
+                                <span>{{ $c->consultation_date->format('M d, Y') }}</span>
+                            </div>
+                            <p><strong>Complaints:</strong> {{ $c->presenting_complaints }}</p>
+                            @if($c->assessment)<p><strong>Assessment:</strong> {{ $c->assessment }}</p>@endif
+                            @if($c->consultation_notes)<p><strong>Notes:</strong> {{ $c->consultation_notes }}</p>@endif
+                        </div>
+                    @empty
+                        <p class="text-xs text-[#263632]/70">No shared consultation records yet.</p>
+                    @endforelse
+                </div>
+
+                <div class="bg-white rounded-3xl p-6 border border-[#123F3B]/10 shadow-sm space-y-4">
+                    <h2 class="text-lg font-bold text-[#123F3B]">My Prescriptions ({{ $myPrescriptions->count() }})</h2>
+                    @forelse($myPrescriptions as $rx)
+                        <div class="p-4 rounded-2xl bg-[#F7F5EF]/60 border border-[#123F3B]/10 text-xs flex items-center justify-between gap-3">
+                            <div>
+                                <div class="font-bold text-[#123F3B]">Rx #{{ $rx->id }} &bull; {{ $rx->doctor?->full_name }}</div>
+                                <div class="text-[#263632]/75 mt-0.5">{{ $rx->prescription_date->format('M d, Y') }} &bull; {{ $rx->items[0]['medicine'] ?? 'Prescription' }}</div>
+                            </div>
+                            <a href="{{ route('prescriptions.print', $rx) }}" target="_blank" class="px-3.5 py-2 rounded-xl bg-[#123F3B] text-white font-semibold hover:bg-[#16766D]">
+                                View / Print
+                            </a>
+                        </div>
+                    @empty
+                        <p class="text-xs text-[#263632]/70">No prescriptions issued yet.</p>
+                    @endforelse
+                </div>
+            </div>
         </div>
     @elseif($activeTab === 'profile')
         <div class="bg-white rounded-3xl p-6 sm:p-8 border border-[#123F3B]/10 shadow-sm max-w-2xl">
