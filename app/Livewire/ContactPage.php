@@ -2,7 +2,9 @@
 
 namespace App\Livewire;
 
+use App\Mail\ContactInquiryMail;
 use App\Models\ContactMessage;
+use Illuminate\Support\Facades\Mail;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -29,7 +31,13 @@ class ContactPage extends Component
             'message' => 'required|string|min:10|max:1500',
         ]);
 
-        ContactMessage::create($validated);
+        $contactMessage = ContactMessage::create($validated);
+
+        try {
+            Mail::to('farzunmir@gmail.com')->send(new ContactInquiryMail($contactMessage));
+        } catch (\Throwable $e) {
+            report($e);
+        }
 
         $this->reset(['name', 'email', 'phone', 'subject', 'message']);
         $this->sent = true;
