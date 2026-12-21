@@ -14,6 +14,7 @@ use App\Models\Doctor;
 use App\Models\DoctorReview;
 use App\Models\DoctorSubscription;
 use App\Models\MedicalStore;
+use App\Models\PatientComplaint;
 use App\Models\PaymentMethod;
 use App\Models\PlatformSetting;
 use App\Models\Prescription;
@@ -597,6 +598,27 @@ class AdminDashboard extends Component
             : "{$doctor->full_name} removed from homepage featured list.";
     }
 
+    public function resolvePatientComplaint(int $complaintId, string $status, string $response = ''): void
+    {
+        if (!Auth::check() || Auth::user()->role !== 'admin') {
+            abort(403);
+        }
+
+        if (!in_array($status, PatientComplaint::STATUSES, true)) {
+            return;
+        }
+
+        $complaint = PatientComplaint::findOrFail($complaintId);
+        $complaint->update([
+            'status' => $status,
+            'admin_response' => trim($response) !== '' ? trim($response) : ($complaint->admin_response ?: 'Reviewed by administration.'),
+            'reviewed_by' => Auth::id(),
+            'reviewed_at' => now(),
+        ]);
+
+        $this->flashMessage = "Complaint #{$complaint->id} updated to " . str_replace('_', ' ', $status) . '.';
+    }
+
     public function render()
     {
         $stats = [
@@ -741,6 +763,7 @@ class AdminDashboard extends Component
         ];
 
         $messages = ContactMessage::latest()->take(20)->get();
+        $patientComplaints = PatientComplaint::with(['patient', 'doctor'])->latest()->take(30)->get();
 
         return view('livewire.admin-dashboard', compact(
             'stats',
@@ -760,6 +783,7 @@ class AdminDashboard extends Component
             'paymentMethodsList',
             'subscriptionPayments',
             'messages',
+            'patientComplaints',
             'doctorClinicAggregateStats'
         ));
     }

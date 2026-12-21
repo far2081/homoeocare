@@ -68,6 +68,12 @@
         <button type="button" wire:click="$set('activeTab', 'payments')" class="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer {{ $activeTab === 'payments' ? 'bg-[#123F3B] text-white' : 'bg-white text-[#123F3B] border border-[#123F3B]/15' }}">
             Payments & Receipts ({{ $myPayments->count() }})
         </button>
+        <button type="button" wire:click="$set('activeTab', 'complaints')" class="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer {{ $activeTab === 'complaints' ? 'bg-[#123F3B] text-white' : 'bg-white text-[#123F3B] border border-[#123F3B]/15' }}">
+            Complaints ({{ $myComplaints->count() }})
+        </button>
+        <button type="button" wire:click="$set('activeTab', 'notifications')" class="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer {{ $activeTab === 'notifications' ? 'bg-[#123F3B] text-white' : 'bg-white text-[#123F3B] border border-[#123F3B]/15' }}">
+            Notifications ({{ $patientNotifications->count() }})
+        </button>
         <button type="button" wire:click="$set('activeTab', 'profile')" class="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer {{ $activeTab === 'profile' ? 'bg-[#123F3B] text-white' : 'bg-white text-[#123F3B] border border-[#123F3B]/15' }}">
             My Profile
         </button>
@@ -102,7 +108,9 @@
                         <tr class="hover:bg-[#F7F5EF]/40">
                             <td class="py-4 px-4">
                                 <div class="font-semibold text-[#123F3B]">{{ $appt->doctor?->full_name ?? 'Practitioner' }}</div>
-                                <div class="text-xs text-[#263632]/70">{{ $appt->doctor?->clinic_name }} &bull; {{ $appt->doctor?->city }}</div>
+                                <div class="text-xs text-[#263632]/70">
+                                    {{ $appt->branch ? $appt->branch->name . ' (' . $appt->branch->city . ')' : ($appt->doctor?->clinic_name . ' • ' . $appt->doctor?->city) }}
+                                </div>
                             </td>
                             <td class="py-4 px-4 text-xs">
                                 <div class="font-semibold text-[#123F3B]">{{ $appt->preferred_date->format('M d, Y') }}</div>
@@ -152,6 +160,26 @@
                 </tbody>
             </table>
         </div>
+
+        @if($activeTab === 'history' && $patientVisitTimeline->isNotEmpty())
+            <div class="bg-white rounded-3xl p-6 border border-[#123F3B]/10 shadow-sm space-y-3">
+                <h2 class="text-base font-bold text-[#123F3B]">Chronological Visit & Care Timeline</h2>
+                <div class="space-y-2">
+                    @foreach($patientVisitTimeline as $ev)
+                        <div class="p-3.5 rounded-2xl bg-[#F7F5EF]/60 border border-[#123F3B]/10 text-xs flex items-start justify-between gap-3">
+                            <div>
+                                <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#123F3B] text-white mr-1.5">{{ $ev['type'] }}</span>
+                                <strong class="text-[#123F3B]">{{ $ev['title'] }}</strong>
+                                @if($ev['detail'])
+                                    <p class="text-[#263632]/75 mt-1">{{ $ev['detail'] }}</p>
+                                @endif
+                            </div>
+                            <span class="text-[11px] font-mono text-[#263632]/70 whitespace-nowrap">{{ $ev['date'] }}</span>
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+        @endif
     @elseif($activeTab === 'clinical')
         <div class="space-y-6">
             @if($upcomingFollowUps->isNotEmpty())
@@ -190,7 +218,11 @@
                         <div class="p-4 rounded-2xl bg-[#F7F5EF]/60 border border-[#123F3B]/10 text-xs flex items-center justify-between gap-3">
                             <div>
                                 <div class="font-bold text-[#123F3B]">Rx #{{ $rx->id }} &bull; {{ $rx->doctor?->full_name }}</div>
-                                <div class="text-[#263632]/75 mt-0.5">{{ $rx->prescription_date->format('M d, Y') }} &bull; {{ $rx->items[0]['medicine'] ?? 'Prescription' }}</div>
+                                <div class="text-[#263632]/75 mt-0.5">
+                                    {{ $rx->prescription_date->format('M d, Y') }} &bull;
+                                    {{ collect($rx->items ?? [])->pluck('medicine')->filter()->implode(', ') ?: 'Prescription' }}
+                                    ({{ count($rx->items ?? []) }} {{ Str::plural('medicine', count($rx->items ?? [])) }})
+                                </div>
                             </div>
                             <a href="{{ route('prescriptions.print', $rx) }}" target="_blank" class="px-3.5 py-2 rounded-xl bg-[#123F3B] text-white font-semibold hover:bg-[#16766D]">
                                 View / Print
@@ -283,6 +315,89 @@
                 </table>
             </div>
         </div>
+    @elseif($activeTab === 'complaints')
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <form wire:submit="submitComplaint" class="lg:col-span-5 bg-white rounded-3xl p-6 border border-[#123F3B]/10 shadow-sm space-y-4">
+                <h2 class="text-lg font-bold text-[#123F3B]">Submit a Complaint or Issue</h2>
+                <p class="text-xs text-[#263632]/70">Report scheduling, billing, or clinic conduct concerns for administrative review.</p>
+                <div>
+                    <label class="block text-xs font-semibold text-[#123F3B] mb-1">Related Appointment (Optional)</label>
+                    <select wire:model="complaintAppointmentId" class="w-full rounded-xl border border-[#123F3B]/20 bg-white px-3 py-2 text-xs">
+                        <option value="">— General Platform Issue —</option>
+                        @foreach($allPatientAppointments as $ap)
+                            <option value="{{ $ap->id }}">{{ $ap->doctor?->full_name }} &bull; {{ $ap->preferred_date->format('M d, Y') }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-[#123F3B] mb-1">Category *</label>
+                    <select wire:model="complaintCategory" class="w-full rounded-xl border border-[#123F3B]/20 bg-white px-3 py-2 text-xs">
+                        @foreach(\App\Models\PatientComplaint::CATEGORIES as $cKey => $cLabel)
+                            <option value="{{ $cKey }}">{{ $cLabel }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-[#123F3B] mb-1">Subject *</label>
+                    <input type="text" wire:model="complaintSubject" placeholder="Brief summary" class="w-full rounded-xl border border-[#123F3B]/20 px-3 py-2 text-xs">
+                    @error('complaintSubject') <span class="text-xs text-red-600">{{ $message }}</span> @enderror
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-[#123F3B] mb-1">Details *</label>
+                    <textarea rows="4" wire:model="complaintDescription" placeholder="Describe your concern..." class="w-full rounded-xl border border-[#123F3B]/20 px-3 py-2 text-xs"></textarea>
+                    @error('complaintDescription') <span class="text-xs text-red-600">{{ $message }}</span> @enderror
+                </div>
+                <button type="submit" class="w-full py-2.5 rounded-xl bg-[#123F3B] text-white text-xs font-semibold hover:bg-[#16766D] cursor-pointer">
+                    Submit Complaint
+                </button>
+            </form>
+
+            <div class="lg:col-span-7 bg-white rounded-3xl border border-[#123F3B]/10 shadow-sm overflow-hidden">
+                <div class="px-6 py-4 border-b border-[#123F3B]/10">
+                    <h3 class="text-base font-bold text-[#123F3B]">My Submitted Complaints</h3>
+                </div>
+                <div class="divide-y divide-[#123F3B]/10 text-xs">
+                    @forelse($myComplaints as $mc)
+                        <div class="p-4 space-y-1.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="font-bold text-[#123F3B]">{{ $mc->subject }}</span>
+                                <span class="px-2.5 py-0.5 rounded-full font-semibold {{ $mc->status === 'resolved' ? 'bg-[#16766D]/15 text-[#16766D]' : 'bg-amber-100 text-amber-800' }}">
+                                    {{ str_replace('_', ' ', ucfirst($mc->status)) }}
+                                </span>
+                            </div>
+                            <p class="text-[#263632]/80">{{ $mc->description }}</p>
+                            @if($mc->admin_response)
+                                <div class="p-2.5 rounded-xl bg-[#F7F5EF] text-[#123F3B]">
+                                    <strong>Admin Response:</strong> {{ $mc->admin_response }}
+                                </div>
+                            @endif
+                        </div>
+                    @empty
+                        <div class="p-8 text-center text-[#263632]/65">No complaints submitted.</div>
+                    @endforelse
+                </div>
+            </div>
+        </div>
+    @elseif($activeTab === 'notifications')
+        <div class="bg-white rounded-3xl border border-[#123F3B]/10 shadow-sm overflow-hidden">
+            <div class="px-6 py-4 border-b border-[#123F3B]/10">
+                <h2 class="text-lg font-bold text-[#123F3B]">Notifications & Reminders</h2>
+                <p class="text-xs text-[#263632]/70">Live updates for your appointments, follow-ups, and support requests.</p>
+            </div>
+            <div class="divide-y divide-[#123F3B]/10 text-xs">
+                @forelse($patientNotifications as $notif)
+                    <div class="p-4 flex items-start justify-between gap-3">
+                        <div>
+                            <span class="inline-block px-2 py-0.5 rounded-full bg-[#16766D]/15 text-[#16766D] font-semibold mr-1.5">{{ $notif['badge'] }}</span>
+                            <span class="text-[#123F3B]">{{ $notif['message'] }}</span>
+                        </div>
+                        <span class="font-mono text-[11px] text-[#263632]/65 whitespace-nowrap">{{ $notif['date'] }}</span>
+                    </div>
+                @empty
+                    <div class="p-8 text-center text-[#263632]/65">No notifications yet.</div>
+                @endforelse
+            </div>
+        </div>
     @else
         <div class="bg-white rounded-3xl p-6 sm:p-8 border border-[#123F3B]/10 shadow-sm max-w-2xl">
             <h2 class="text-lg font-bold text-[#123F3B] mb-4">Account Settings &mdash; Change Password</h2>
@@ -322,7 +437,13 @@
                 <dl class="mt-5 space-y-3 text-sm bg-[#F7F5EF]/70 p-4 rounded-2xl border border-[#123F3B]/10">
                     <div>
                         <dt class="text-xs text-[#263632]/65">Clinic & Address</dt>
-                        <dd class="font-medium text-[#123F3B]">{{ $selectedAppointment->doctor?->clinic_name }} &mdash; {{ $selectedAppointment->doctor?->clinic_address }}, {{ $selectedAppointment->doctor?->city }}</dd>
+                        <dd class="font-medium text-[#123F3B]">
+                            @if($selectedAppointment->branch)
+                                {{ $selectedAppointment->branch->name }} &mdash; {{ $selectedAppointment->branch->address }}, {{ $selectedAppointment->branch->city }}
+                            @else
+                                {{ $selectedAppointment->doctor?->clinic_name }} &mdash; {{ $selectedAppointment->doctor?->clinic_address }}, {{ $selectedAppointment->doctor?->city }}
+                            @endif
+                        </dd>
                     </div>
                     <div class="grid grid-cols-2 gap-3">
                         <div>

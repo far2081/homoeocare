@@ -4,6 +4,7 @@ namespace App\Livewire;
 
 use App\Mail\AppointmentRequestedMail;
 use App\Models\Appointment;
+use App\Models\ClinicBranch;
 use App\Models\Doctor;
 use App\Models\DoctorReview;
 use App\Models\PlatformSetting;
@@ -29,6 +30,7 @@ class DoctorProfile extends Component
     public string $patient_email = '';
     public string $preferred_date = '';
     public string $slot_start_time = '';
+    public string $selected_branch_id = '';
     public string $notes = '';
     public string $bookingError = '';
     public string $bookedSummary = '';
@@ -92,16 +94,29 @@ class DoctorProfile extends Component
             'patient_email' => 'nullable|email|max:120',
             'preferred_date' => 'required|date|after_or_equal:today',
             'slot_start_time' => 'required|string|size:5',
+            'selected_branch_id' => 'nullable|integer',
             'notes' => 'nullable|string|max:500',
         ], [
             'slot_start_time.required' => 'Please select an available time slot.',
         ]);
 
+        $branchId = !empty($validated['selected_branch_id']) ? (int) $validated['selected_branch_id'] : null;
+        if ($branchId !== null) {
+            $validBranch = ClinicBranch::where('id', $branchId)
+                ->where('doctor_id', $this->doctor->id)
+                ->where('is_active', true)
+                ->exists();
+            if (!$validBranch) {
+                $this->bookingError = 'Selected clinic branch is not available.';
+                return;
+            }
+        }
+
         $slotService = app(AppointmentSlotService::class);
         $appointment = null;
 
         try {
-            $appointment = DB::transaction(function () use ($validated, $slotService) {
+            $appointment = DB::transaction(function () use ($validated, $slotService, $branchId) {
                 $lockedDoctor = Doctor::where('id', $this->doctor->id)->lockForUpdate()->firstOrFail();
 
                 $slot = $slotService->findAvailableSlot(
@@ -118,6 +133,7 @@ class DoctorProfile extends Component
 
                 return Appointment::create([
                     'doctor_id' => $lockedDoctor->id,
+                    'clinic_branch_id' => $branchId,
                     'user_id' => (Auth::check() && Auth::user()->role === 'patient') ? Auth::id() : null,
                     'patient_name' => $validated['patient_name'],
                     'patient_phone' => $validated['patient_phone'],
@@ -235,12 +251,18 @@ class DoctorProfile extends Component
             ];
         }
 
+        $activeBranches = ClinicBranch::where('doctor_id', $this->doctor->id)
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get();
+
         return view('livewire.doctor-profile', compact(
             'slotData',
             'approvedReviews',
             'totalReviews',
             'averageRating',
-            'ratingDistribution'
+            'ratingDistribution',
+            'activeBranches'
         ))->title($this->doctor->full_name . ' — HOMEOCARE Pakistan');
     }
 }

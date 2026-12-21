@@ -6,6 +6,7 @@ use App\Models\Appointment;
 use App\Models\ClinicPayment;
 use App\Models\Consultation;
 use App\Models\DoctorReview;
+use App\Models\PatientComplaint;
 use App\Models\Prescription;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Auth;
@@ -39,6 +40,12 @@ class PatientDashboard extends Component
     public string $current_password = '';
     public string $new_password = '';
     public string $new_password_confirmation = '';
+
+    // Complaint fields
+    public ?int $complaintAppointmentId = null;
+    public string $complaintCategory = 'appointment';
+    public string $complaintSubject = '';
+    public string $complaintDescription = '';
 
     public function mount(): void
     {
@@ -195,6 +202,38 @@ class PatientDashboard extends Component
         $this->flashMessage = 'Your password has been updated securely.';
     }
 
+    public function submitComplaint(): void
+    {
+        $validated = $this->validate([
+            'complaintAppointmentId' => 'nullable|integer',
+            'complaintCategory' => 'required|in:' . implode(',', array_keys(PatientComplaint::CATEGORIES)),
+            'complaintSubject' => 'required|string|min:4|max:160',
+            'complaintDescription' => 'required|string|min:10|max:2000',
+        ]);
+
+        $appointment = null;
+        if (!empty($validated['complaintAppointmentId'])) {
+            $appointment = Appointment::where('id', (int) $validated['complaintAppointmentId'])
+                ->where('user_id', Auth::id())
+                ->firstOrFail();
+        }
+
+        PatientComplaint::create([
+            'patient_user_id' => Auth::id(),
+            'doctor_id' => $appointment?->doctor_id,
+            'appointment_id' => $appointment?->id,
+            'category' => $validated['complaintCategory'],
+            'subject' => trim($validated['complaintSubject']),
+            'description' => trim($validated['complaintDescription']),
+            'status' => 'open',
+        ]);
+
+        $this->reset(['complaintAppointmentId', 'complaintSubject', 'complaintDescription']);
+        $this->complaintCategory = 'appointment';
+        $this->errorMessage = '';
+        $this->flashMessage = 'Your complaint has been submitted for administrative review.';
+    }
+
     public function logout(): void
     {
         Auth::logout();
@@ -219,7 +258,7 @@ class PatientDashboard extends Component
                 ->count(),
         ];
 
-        $query = Appointment::with(['doctor', 'review'])->where('user_id', $userId);
+        $query = Appointment::with(['doctor', 'branch', 'review'])->where('user_id', $userId);
 
         if ($this->activeTab === 'history') {
             $query->where(function ($q) use ($today) {
@@ -232,8 +271,13 @@ class PatientDashboard extends Component
 
         $appointments = $query->orderByDesc('preferred_date')->latest()->get();
 
+        $allPatientAppointments = Appointment::with(['doctor', 'branch'])
+            ->where('user_id', $userId)
+            ->orderByDesc('preferred_date')
+            ->get();
+
         $selectedAppointment = $this->viewingAppointmentId
-            ? Appointment::with('doctor')->where('id', $this->viewingAppointmentId)->where('user_id', $userId)->first()
+            ? Appointment::with(['doctor', 'branch'])->where('id', $this->viewingAppointmentId)->where('user_id', $userId)->first()
             : null;
 
         $sharedConsultations = Consultation::with(['doctor', 'followUpAppointment'])
@@ -261,14 +305,86 @@ class PatientDashboard extends Component
             ->orderByDesc('id')
             ->get();
 
+        $myComplaints = PatientComplaint::with(['doctor', 'appointment'])
+            ->where('patient_user_id', $userId)
+            ->latest()
+            ->get();
+
+        // Chronological Visit History Timeline (strictly owned by this patient)
+        $patientVisitTimeline = collect();
+        foreach ($allPatientAppointments as $ap) {
+            $patientVisitTimeline->push([
+                'date' => $ap->preferred_date?->format('Y-m-d') ?? '',
+                'type' => 'Appointment',
+                'title' => ($ap->doctor?->full_name ?? 'Doctor') . ' — ' . ucfirst($ap->status)
+                    . ($ap->branch ? ' (' . $ap->branch->name . ')' : ''),
+                'detail' => trim(($ap->preferred_time ?: '') . ($ap->checked_in_at ? ' • Checked in' : '')),
+            ]);
+        }
+        foreach ($sharedConsultations as $sc) {
+            $patientVisitTimeline->push([
+                'date' => $sc->consultation_date?->format('Y-m-d') ?? '',
+                'type' => 'Consultation',
+                'title' => ($sc->doctor?->full_name ?? 'Doctor') . ' — Shared Consultation',
+                'detail' => \Illuminate\Support\Str::limit($sc->presenting_complaints, 100)
+                    . ($sc->follow_up_date ? ' • Follow-up: ' . $sc->follow_up_date->format('M d, Y') : ''),
+            ]);
+        }
+        foreach ($myPrescriptions as $rx) {
+            $patientVisitTimeline->push([
+                'date' => $rx->prescription_date?->format('Y-m-d') ?? '',
+                'type' => 'Prescription',
+                'title' => 'Rx #' . $rx->id . ' — ' . ($rx->doctor?->full_name ?? 'Doctor'),
+                'detail' => collect($rx->items ?? [])->pluck('medicine')->filter()->implode(', '),
+            ]);
+        }
+        foreach ($myPayments as $pay) {
+            $patientVisitTimeline->push([
+                'date' => $pay->payment_date?->format('Y-m-d') ?? '',
+                'type' => 'Payment',
+                'title' => "Receipt {$pay->receipt_number} (" . str_replace('_', ' ', ucfirst($pay->status)) . ')',
+                'detail' => 'Fee: PKR ' . number_format((float) $pay->total_fee, 0) . ' • Paid: PKR ' . number_format((float) $pay->amount_paid, 0),
+            ]);
+        }
+        $patientVisitTimeline = $patientVisitTimeline->sortByDesc('date')->values();
+
+        // Patient Notifications & Activity Feed (derived from real records)
+        $patientNotifications = collect();
+        foreach ($upcomingFollowUps as $fu) {
+            $patientNotifications->push([
+                'date' => $fu->follow_up_date?->format('Y-m-d') ?? $today,
+                'badge' => 'Follow-Up Reminder',
+                'message' => "Upcoming follow-up with {$fu->doctor?->full_name} on {$fu->follow_up_date->format('M d, Y')}.",
+            ]);
+        }
+        foreach ($allPatientAppointments->whereIn('status', ['confirmed', 'cancelled'])->take(5) as $ap) {
+            $patientNotifications->push([
+                'date' => $ap->updated_at?->format('Y-m-d') ?? $today,
+                'badge' => 'Appointment ' . ucfirst($ap->status),
+                'message' => "Your appointment with {$ap->doctor?->full_name} on {$ap->preferred_date->format('M d, Y')} is {$ap->status}.",
+            ]);
+        }
+        foreach ($myComplaints->whereNotNull('admin_response') as $mc) {
+            $patientNotifications->push([
+                'date' => $mc->reviewed_at?->format('Y-m-d') ?? $today,
+                'badge' => 'Complaint ' . ucfirst(str_replace('_', ' ', $mc->status)),
+                'message' => "Admin response on '{$mc->subject}': {$mc->admin_response}",
+            ]);
+        }
+        $patientNotifications = $patientNotifications->sortByDesc('date')->values();
+
         return view('livewire.patient-dashboard', compact(
             'stats',
             'appointments',
+            'allPatientAppointments',
             'selectedAppointment',
             'sharedConsultations',
             'myPrescriptions',
             'upcomingFollowUps',
-            'myPayments'
+            'myPayments',
+            'myComplaints',
+            'patientVisitTimeline',
+            'patientNotifications'
         ));
     }
 }

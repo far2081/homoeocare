@@ -898,6 +898,55 @@
                 </tbody>
             </table>
         </div>
+
+        <div class="mt-6 bg-white rounded-2xl border border-[#123F3B]/10 shadow-sm overflow-x-auto">
+            <div class="px-5 py-4 border-b border-[#123F3B]/10">
+                <h3 class="text-sm font-bold text-[#123F3B]">Patient Complaints & Grievances ({{ $patientComplaints->count() }})</h3>
+            </div>
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="border-b border-[#123F3B]/10 bg-[#F7F5EF]/70 text-[11px] font-semibold uppercase tracking-wider text-[#123F3B]/75">
+                        <th class="py-3 px-4">Patient & Doctor</th>
+                        <th class="py-3 px-4">Subject & Description</th>
+                        <th class="py-3 px-4">Status</th>
+                        <th class="py-3 px-4 text-right">Action</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-[#123F3B]/10 text-xs">
+                    @forelse($patientComplaints as $pc)
+                        <tr>
+                            <td class="py-3 px-4">
+                                <div class="font-semibold text-[#123F3B]">{{ $pc->patient?->name ?? 'Patient' }}</div>
+                                @if($pc->doctor)
+                                    <div class="text-[#263632]/70">Re: {{ $pc->doctor->full_name }}</div>
+                                @endif
+                            </td>
+                            <td class="py-3 px-4 max-w-md">
+                                <div class="font-semibold text-[#16766D]">{{ $pc->subject }}</div>
+                                <div class="text-[#263632]/80">{{ $pc->description }}</div>
+                            </td>
+                            <td class="py-3 px-4">
+                                <span class="px-2.5 py-1 rounded-full font-semibold {{ $pc->status === 'resolved' ? 'bg-[#16766D]/15 text-[#16766D]' : 'bg-amber-100 text-amber-800' }}">
+                                    {{ str_replace('_', ' ', ucfirst($pc->status)) }}
+                                </span>
+                            </td>
+                            <td class="py-3 px-4 text-right whitespace-nowrap space-x-1">
+                                @if($pc->status !== 'resolved')
+                                    <button type="button" wire:click="resolvePatientComplaint({{ $pc->id }}, 'resolved', 'Resolved by HOMEOCARE Administration.')" class="px-2.5 py-1 rounded-lg bg-[#16766D] text-white font-semibold cursor-pointer">Resolve</button>
+                                @endif
+                                @if($pc->status === 'open')
+                                    <button type="button" wire:click="resolvePatientComplaint({{ $pc->id }}, 'under_review', 'Your complaint is under administrative review.')" class="px-2.5 py-1 rounded-lg bg-[#F7F5EF] text-[#123F3B] font-semibold cursor-pointer">Review</button>
+                                @endif
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="4" class="py-8 text-center text-[#263632]/65">No patient complaints submitted.</td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
     @endif
 
     {{-- View Doctor Application Modal --}}
