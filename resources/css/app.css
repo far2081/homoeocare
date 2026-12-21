@@ -1,0 +1,29 @@
+@import 'tailwindcss';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+@source '../views/**/*.blade.php';
+
+@theme {
+    --font-sans: 'Plus Jakarta Sans', 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
+    --font-serif: 'Playfair Display', Georgia, serif;
+
+    --color-deep-teal: #123F3B;
+    --color-teal-brand: #16766D;
+    --color-ivory: #F7F5EF;
+    --color-soft-gold: #C5A66A;
+    --color-dark-text: #263632;
+}
+
+@layer base {
+    html {
+        scroll-behavior: smooth;
+    }
+
+    body {
+        background-color: #F7F5EF;
+        color: #263632;
+        font-family: var(--font-sans);
+        -webkit-font-smoothing: antialiased;
+    }
+}

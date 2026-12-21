@@ -1,0 +1,210 @@
+<div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+    <div class="mb-6">
+        <a href="{{ route('doctors.index') }}" class="inline-flex items-center gap-1.5 text-sm font-medium text-[#16766D] hover:text-[#123F3B]">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+            Back to Doctor Directory
+        </a>
+    </div>
+
+    <div class="bg-white rounded-3xl shadow-sm border border-[#123F3B]/10 overflow-hidden">
+        {{-- Top Banner --}}
+        <div class="bg-[#123F3B] px-6 sm:px-10 py-8 text-white">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+                <div class="flex items-center gap-5">
+                    <div class="w-20 h-20 rounded-2xl bg-white/15 border border-[#C5A66A]/40 text-[#C5A66A] font-bold text-2xl flex items-center justify-center shrink-0">
+                        {{ $doctor->initials }}
+                    </div>
+                    <div>
+                        <div class="flex flex-wrap items-center gap-2 mb-1.5">
+                            @if($doctor->is_demo)
+                                <span class="text-[11px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#C5A66A] text-[#123F3B]">Sample Data</span>
+                            @endif
+                            @if($doctor->isNchVerified())
+                                <span class="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#16766D] text-white">
+                                    NCH Verified {{ $doctor->is_demo ? '(Demo)' : '' }}
+                                </span>
+                            @elseif($doctor->nch_verification_status === 'pending_review')
+                                <span class="text-[11px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-200 border border-amber-300/30">
+                                    NCH Verification Pending
+                                </span>
+                            @else
+                                <span class="text-[11px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-white/10 text-white/85 border border-white/20">
+                                    NCH Not Independently Verified
+                                </span>
+                            @endif
+                        </div>
+                        <h1 class="text-2xl sm:text-3xl font-bold">{{ $doctor->full_name }}</h1>
+                        <p class="text-sm text-[#C5A66A] font-medium mt-1">{{ $doctor->qualification }}</p>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap gap-3">
+                    @if($doctor->whatsapp)
+                        <a href="https://wa.me/{{ $doctor->whatsapp }}?text={{ urlencode('Assalam-o-Alaikum, I found your profile on HOMEOCARE Pakistan and would like to inquire about a consultation.') }}" target="_blank" rel="noopener noreferrer" class="px-5 py-3 rounded-xl bg-white/10 border border-white/25 text-white text-sm font-semibold hover:bg-white/20 transition-colors">
+                            WhatsApp Clinic
+                        </a>
+                    @endif
+                    <button type="button" wire:click="openAppointmentModal" class="px-5 py-3 rounded-xl bg-[#C5A66A] text-[#123F3B] text-sm font-semibold hover:bg-[#d3b67c] transition-colors cursor-pointer">
+                        Request Appointment
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        {{-- Profile Body --}}
+        <div class="p-6 sm:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8">
+            <div class="lg:col-span-7 space-y-8">
+                @if($doctor->bio)
+                    <div>
+                        <h2 class="text-sm font-semibold uppercase tracking-wider text-[#16766D] mb-2">About the Practitioner</h2>
+                        <p class="text-sm text-[#263632]/85 leading-relaxed">{{ $doctor->bio }}</p>
+                    </div>
+                @endif
+
+                <div>
+                    <h2 class="text-sm font-semibold uppercase tracking-wider text-[#16766D] mb-3">Areas of Practice & Specialties</h2>
+                    <div class="flex flex-wrap gap-2">
+                        @foreach($doctor->specialties_list as $spec)
+                            <span class="px-3.5 py-1.5 rounded-xl bg-[#F7F5EF] border border-[#123F3B]/10 text-sm font-medium text-[#123F3B]">{{ $spec }}</span>
+                        @endforeach
+                    </div>
+                </div>
+
+                <div class="bg-[#F7F5EF]/70 rounded-2xl p-5 border border-[#123F3B]/10">
+                    <h2 class="text-sm font-semibold uppercase tracking-wider text-[#16766D] mb-3">Credential & NCH Transparency</h2>
+                    <dl class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                        <div>
+                            <dt class="text-xs text-[#263632]/65">NCH Registration Number</dt>
+                            <dd class="font-semibold text-[#123F3B] mt-0.5">{{ $doctor->nch_registration_number }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs text-[#263632]/65">NCH Verification Status</dt>
+                            <dd class="font-semibold mt-0.5 {{ $doctor->isNchVerified() ? 'text-[#16766D]' : 'text-amber-700' }}">
+                                @if($doctor->isNchVerified())
+                                    Verified {{ $doctor->is_demo ? '(Demo Sample)' : '' }}
+                                @elseif($doctor->nch_verification_status === 'pending_review')
+                                    Pending Admin Verification
+                                @else
+                                    Not Independently Verified
+                                @endif
+                            </dd>
+                        </div>
+                    </dl>
+                </div>
+            </div>
+
+            <div class="lg:col-span-5 space-y-5">
+                <div class="bg-[#F7F5EF]/70 rounded-2xl p-6 border border-[#123F3B]/10 space-y-4">
+                    <h2 class="text-base font-bold text-[#123F3B]">Clinic & Consultation Details</h2>
+
+                    <div class="space-y-3 text-sm">
+                        <div>
+                            <span class="text-xs text-[#263632]/65 block">Clinic Name</span>
+                            <span class="font-semibold text-[#123F3B]">{{ $doctor->clinic_name }}</span>
+                        </div>
+                        <div>
+                            <span class="text-xs text-[#263632]/65 block">City & Address</span>
+                            <span class="text-[#263632]">{{ $doctor->clinic_address }}, {{ $doctor->city }}</span>
+                        </div>
+                        <div>
+                            <span class="text-xs text-[#263632]/65 block">Consultation Availability</span>
+                            <span class="font-medium text-[#16766D]">{{ $doctor->consultation_availability }}</span>
+                        </div>
+                        <div>
+                            <span class="text-xs text-[#263632]/65 block">Phone</span>
+                            <a href="tel:{{ $doctor->phone }}" class="font-semibold text-[#123F3B] hover:text-[#16766D]">{{ $doctor->phone }}</a>
+                        </div>
+                        @if($doctor->consultation_fee)
+                            <div>
+                                <span class="text-xs text-[#263632]/65 block">Consultation Fee</span>
+                                <span class="font-bold text-[#123F3B]">PKR {{ number_format($doctor->consultation_fee) }}</span>
+                            </div>
+                        @endif
+                    </div>
+
+                    <div class="pt-3 border-t border-[#123F3B]/10 flex flex-col gap-2.5">
+                        <button type="button" wire:click="openAppointmentModal" class="w-full py-3 rounded-xl bg-[#123F3B] text-white text-sm font-semibold hover:bg-[#16766D] transition-colors cursor-pointer">
+                            Request Appointment
+                        </button>
+                        <a href="tel:{{ $doctor->phone }}" class="w-full text-center py-2.5 rounded-xl border border-[#123F3B]/20 text-[#123F3B] text-sm font-semibold hover:bg-white transition-colors">
+                            Call Clinic
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {{-- Appointment Request Modal --}}
+    @if($showAppointmentModal)
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+            <div class="bg-white rounded-2xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border border-[#123F3B]/15 relative">
+                <button type="button" wire:click="$set('showAppointmentModal', false)" class="absolute top-4 right-4 p-2 rounded-lg text-[#263632]/60 hover:bg-[#F7F5EF] cursor-pointer" aria-label="Close">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+
+                @if($appointmentSubmitted)
+                    <div class="text-center py-6 space-y-4">
+                        <div class="w-14 h-14 mx-auto rounded-full bg-[#16766D]/15 text-[#16766D] flex items-center justify-center">
+                            <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                        </div>
+                        <h3 class="text-xl font-bold text-[#123F3B]">Appointment Request Sent</h3>
+                        <p class="text-sm text-[#263632]/75">Your request for <strong>{{ $doctor->full_name }}</strong> has been recorded. The clinic will contact you to confirm your slot.</p>
+                        <button type="button" wire:click="$set('showAppointmentModal', false)" class="px-6 py-2.5 rounded-xl bg-[#123F3B] text-white text-sm font-semibold cursor-pointer">
+                            Done
+                        </button>
+                    </div>
+                @else
+                    <h3 class="text-xl font-bold text-[#123F3B]">Request Appointment</h3>
+                    <p class="text-xs text-[#263632]/70 mt-1">With {{ $doctor->full_name }} &bull; {{ $doctor->clinic_name }}</p>
+
+                    <form wire:submit="submitAppointment" class="mt-5 space-y-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-[#123F3B] mb-1">Patient Full Name *</label>
+                            <input type="text" wire:model="patient_name" class="w-full rounded-xl border border-[#123F3B]/20 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#16766D]" placeholder="e.g. Muhammad Ali">
+                            @error('patient_name') <span class="text-xs text-red-600 mt-1 block">{{ $message }}</span> @enderror
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-[#123F3B] mb-1">Phone Number *</label>
+                                <input type="text" wire:model="patient_phone" class="w-full rounded-xl border border-[#123F3B]/20 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#16766D]" placeholder="0300-1234567">
+                                @error('patient_phone') <span class="text-xs text-red-600 mt-1 block">{{ $message }}</span> @enderror
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-[#123F3B] mb-1">Email (Optional)</label>
+                                <input type="email" wire:model="patient_email" class="w-full rounded-xl border border-[#123F3B]/20 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#16766D]" placeholder="name@example.com">
+                                @error('patient_email') <span class="text-xs text-red-600 mt-1 block">{{ $message }}</span> @enderror
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-[#123F3B] mb-1">Preferred Date *</label>
+                                <input type="date" wire:model="preferred_date" class="w-full rounded-xl border border-[#123F3B]/20 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#16766D]">
+                                @error('preferred_date') <span class="text-xs text-red-600 mt-1 block">{{ $message }}</span> @enderror
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-[#123F3B] mb-1">Preferred Time</label>
+                                <select wire:model="preferred_time" class="w-full rounded-xl border border-[#123F3B]/20 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#16766D]">
+                                    <option>Morning (11:00 AM – 2:00 PM)</option>
+                                    <option>Afternoon (2:00 PM – 5:00 PM)</option>
+                                    <option>Evening (5:00 PM – 8:00 PM)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-[#123F3B] mb-1">Reason / Notes (Optional)</label>
+                            <textarea wire:model="notes" rows="2" class="w-full rounded-xl border border-[#123F3B]/20 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#16766D]" placeholder="Brief description of symptoms or inquiry"></textarea>
+                        </div>
+
+                        <button type="submit" class="w-full py-3 rounded-xl bg-[#16766D] text-white text-sm font-semibold hover:bg-[#123F3B] transition-colors cursor-pointer">
+                            Confirm Appointment Request
+                        </button>
+                    </form>
+                @endif
+            </div>
+        </div>
+    @endif
+</div>

@@ -1,0 +1,83 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
+
+class Doctor extends Model
+{
+    protected $fillable = [
+        'user_id',
+        'full_name',
+        'slug',
+        'email',
+        'phone',
+        'whatsapp',
+        'qualification',
+        'nch_registration_number',
+        'city',
+        'clinic_name',
+        'clinic_address',
+        'areas_of_practice',
+        'bio',
+        'consultation_availability',
+        'consultation_fee',
+        'experience_years',
+        'application_status',
+        'nch_verification_status',
+        'admin_notes',
+        'is_featured',
+        'is_demo',
+    ];
+
+    protected $casts = [
+        'is_featured' => 'boolean',
+        'is_demo' => 'boolean',
+        'consultation_fee' => 'integer',
+        'experience_years' => 'integer',
+    ];
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function appointments(): HasMany
+    {
+        return $this->hasMany(Appointment::class);
+    }
+
+    public function getSpecialtiesListAttribute(): array
+    {
+        return array_values(array_filter(array_map('trim', explode(',', $this->areas_of_practice ?? ''))));
+    }
+
+    public function getInitialsAttribute(): string
+    {
+        $clean = preg_replace('/^(Dr\.|H\.?Dr\.?)\s+/i', '', $this->full_name);
+        $parts = preg_split('/\s+/', trim($clean));
+        $first = strtoupper(substr($parts[0] ?? 'D', 0, 1));
+        $last = strtoupper(substr($parts[count($parts) - 1] ?? 'R', 0, 1));
+        return count($parts) > 1 ? $first . $last : $first;
+    }
+
+    public function isNchVerified(): bool
+    {
+        return $this->nch_verification_status === 'verified';
+    }
+
+    public static function generateUniqueSlug(string $name): string
+    {
+        $base = Str::slug($name);
+        $slug = $base;
+        $counter = 2;
+        while (static::where('slug', $slug)->exists()) {
+            $slug = $base . '-' . $counter;
+            $counter++;
+        }
+        return $slug;
+    }
+}

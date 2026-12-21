@@ -1,0 +1,107 @@
+# HOMEOCARE Pakistan
+
+**Find. Connect. Care.**
+
+HOMEOCARE Pakistan is a Pakistan-wide Homeopathic Healthcare Network MVP connecting patients with homeopathic doctors, clinics and medical centers, and homeopathic medical stores across major Pakistani cities.
+
+---
+
+## Features
+
+- **Public Directory & Search**
+  - Search approved homeopathic doctors by name, clinic, qualification, city, and area of practice.
+  - Browse clinics & medical centers and homeopathic medical stores (including home delivery availability and stocked brands).
+  - View detailed doctor profiles with clinic address, availability, WhatsApp/phone contact, and online appointment request submission.
+- **Doctor Onboarding**
+  - Working doctor registration form with validation.
+  - New registrations are created with `pending` listing status and `unverified` NCH status until reviewed.
+- **Admin Portal**
+  - Overview metrics for doctors, pending/approved/rejected applications, clinics, and medical stores.
+  - Application review table with search, status filtering, detail modal, and approve/reject actions.
+  - Separate NCH verification status management (`unverified`, `pending_review`, `verified`) — listing approval never automatically marks NCH registration as verified.
+  - View submitted patient appointment requests and contact inquiries.
+
+---
+
+## Technology Stack
+
+- **Backend:** PHP 8.3+, Laravel 13, Livewire 4
+- **Frontend:** Tailwind CSS v4, Alpine.js (via Livewire), Vite
+- **Database:** SQLite (local MVP demo) / PostgreSQL-ready via Laravel `.env`
+
+---
+
+## Installation Instructions
+
+1. **Clone the repository**
+   ```bash
+   git clone <your-repository-url>
+   cd homoeodoctor
+   ```
+
+2. **Install PHP & Node dependencies**
+   ```bash
+   composer install
+   npm install
+   ```
+
+3. **Environment Setup**
+   ```bash
+   cp .env.example .env
+   php artisan key:generate
+   ```
+   Configure your database connection in `.env`. For quick local SQLite setup:
+   ```env
+   DB_CONNECTION=sqlite
+   ```
+   Ensure `database/database.sqlite` exists:
+   ```bash
+   touch database/database.sqlite
+   ```
+
+4. **Database Migration & Seeding**
+   ```bash
+   php artisan migrate --seed
+   ```
+   This creates all tables and seeds sample Pakistani doctors, clinics, medical stores, and a local development admin account.
+
+5. **Build Frontend Assets**
+   ```bash
+   npm run build
+   ```
+
+---
+
+## Local Development Commands
+
+- Start the Laravel development server:
+  ```bash
+  php artisan serve
+  ```
+- Run Vite in development mode (optional, for live CSS/JS reload):
+  ```bash
+  npm run dev
+  ```
+- Run the automated test suite:
+  ```bash
+  php artisan test
+  ```
+
+---
+
+## Demo Access (Development-Only)
+
+> **Warning:** The seeded admin account and sample records are for **local development and MVP demonstration only**. Change all credentials and disable demo seeding before deploying to any shared or production environment.
+
+- **Admin Portal URL:** `/admin/login`
+- **Development Admin Email:** `admin@homeocare.pk` (seeded by `Database\Seeders\HomeocareSeeder`)
+- **Development Admin Password:** Set in `database/seeders/HomeocareSeeder.php` for local testing (use the **Auto-fill** button on `/admin/login` during local demos).
+
+---
+
+## Current MVP Limitations
+
+- Uses SQLite by default for local demonstration; production deployments should configure PostgreSQL or MySQL.
+- Doctor self-service login/profile editing dashboard is not yet implemented.
+- Automated email/SMS notifications for appointments and application status changes are not yet integrated.
+- NCH registration verification is manually managed by administrators; no external NCH API integration exists.
