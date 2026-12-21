@@ -19,6 +19,9 @@
                 Once an administrator approves your application in the Admin Portal, your profile will appear in the public directory.
             </p>
             <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
+                <a href="{{ route('doctor.login') }}" class="px-5 py-2.5 rounded-xl bg-[#16766D] text-white text-sm font-semibold hover:bg-[#123F3B]">
+                    Sign In to Doctor Portal
+                </a>
                 <a href="{{ route('doctors.index') }}" class="px-5 py-2.5 rounded-xl border border-[#123F3B]/20 text-sm font-semibold text-[#123F3B] hover:bg-[#F7F5EF]">
                     Browse Doctor Directory
                 </a>

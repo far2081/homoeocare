@@ -102,6 +102,5 @@ HOMEOCARE Pakistan is a Pakistan-wide Homeopathic Healthcare Network MVP connect
 ## Current MVP Limitations
 
 - Uses SQLite by default for local demonstration; production deployments should configure PostgreSQL or MySQL.
-- Doctor self-service login/profile editing dashboard is not yet implemented.
 - Automated email/SMS notifications for appointments and application status changes are not yet integrated.
 - NCH registration verification is manually managed by administrators; no external NCH API integration exists.

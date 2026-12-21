@@ -49,8 +49,11 @@
 
                 {{-- Desktop Actions --}}
                 <div class="hidden lg:flex items-center gap-3">
-                    <a href="{{ route('admin.dashboard') }}" class="px-3.5 py-2 rounded-lg text-sm font-medium text-[#123F3B] hover:bg-[#F7F5EF] transition-colors">
-                        Admin Portal
+                    <a href="{{ route('doctor.login') }}" class="px-3.5 py-2 rounded-lg text-sm font-medium text-[#123F3B] hover:bg-[#F7F5EF] transition-colors">
+                        Doctor Portal
+                    </a>
+                    <a href="{{ route('admin.dashboard') }}" class="px-3.5 py-2 rounded-lg text-sm font-medium text-[#123F3B]/80 hover:bg-[#F7F5EF] transition-colors">
+                        Admin
                     </a>
                     <a href="{{ route('doctors.register') }}" class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-[#123F3B] text-white hover:bg-[#16766D] shadow-sm transition-colors">
                         Join as a Doctor
@@ -75,6 +78,7 @@
             <a href="{{ route('contact') }}" class="block px-3 py-2 rounded-lg text-sm font-medium {{ request()->routeIs('contact') ? 'bg-[#F7F5EF] text-[#16766D]' : 'text-[#263632]' }}">Contact</a>
             <div class="pt-3 border-t border-[#123F3B]/10 flex flex-col gap-2">
                 <a href="{{ route('doctors.register') }}" class="w-full text-center px-4 py-2.5 rounded-xl text-sm font-semibold bg-[#123F3B] text-white">Join as a Doctor</a>
+                <a href="{{ route('doctor.login') }}" class="w-full text-center px-4 py-2.5 rounded-xl text-sm font-medium border border-[#123F3B]/20 text-[#123F3B]">Doctor Portal</a>
                 <a href="{{ route('admin.dashboard') }}" class="w-full text-center px-4 py-2.5 rounded-xl text-sm font-medium border border-[#123F3B]/20 text-[#123F3B]">Admin Portal</a>
             </div>
         </div>
