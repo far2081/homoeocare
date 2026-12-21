@@ -40,6 +40,10 @@
                     <span class="px-3 py-1 rounded-full text-xs font-semibold bg-[#16766D]/15 text-[#16766D]">NCH Verified</span>
                 @elseif($doctor->nch_verification_status === 'pending_review')
                     <span class="px-3 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">Pending NCH Review</span>
+                @elseif($doctor->nch_verification_status === 'more_info_required')
+                    <span class="px-3 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">More Info Required</span>
+                @elseif($doctor->nch_verification_status === 'rejected')
+                    <span class="px-3 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-700">Verification Rejected</span>
                 @else
                     <span class="px-3 py-1 rounded-full text-xs font-semibold bg-stone-100 text-stone-700">Not Independently Verified</span>
                 @endif
@@ -72,6 +76,9 @@
         </button>
         <button type="button" wire:click="$set('activeTab', 'profile')" class="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer {{ $activeTab === 'profile' ? 'bg-[#123F3B] text-white' : 'bg-white text-[#123F3B] border border-[#123F3B]/15' }}">
             Edit Practice Profile
+        </button>
+        <button type="button" wire:click="$set('activeTab', 'verification')" class="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer {{ $activeTab === 'verification' ? 'bg-[#123F3B] text-white' : 'bg-white text-[#123F3B] border border-[#123F3B]/15' }}">
+            NCH Verification
         </button>
     </div>
 
@@ -128,7 +135,7 @@
                 </tbody>
             </table>
         </div>
-    @else
+    @elseif($activeTab === 'profile')
         <div class="bg-white rounded-3xl p-6 sm:p-8 border border-[#123F3B]/10 shadow-sm">
             <form wire:submit="updateProfile" class="space-y-5">
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
@@ -201,6 +208,108 @@
                     </button>
                 </div>
             </form>
+        </div>
+    @else
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div class="lg:col-span-5 space-y-5">
+                <div class="bg-white rounded-3xl p-6 border border-[#123F3B]/10 shadow-sm space-y-4">
+                    <h2 class="text-lg font-bold text-[#123F3B]">NCH Verification Status</h2>
+
+                    <dl class="space-y-3 text-sm">
+                        <div>
+                            <dt class="text-xs text-[#263632]/65">Current Status</dt>
+                            <dd class="font-semibold text-[#123F3B] mt-0.5">{{ str_replace('_', ' ', ucfirst($doctor->nch_verification_status)) }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs text-[#263632]/65">Submitted NCH Registration No.</dt>
+                            <dd class="font-mono font-semibold text-[#123F3B] mt-0.5">{{ $doctor->nch_registration_number }}</dd>
+                        </div>
+                        @if($doctor->nch_submitted_at)
+                            <div>
+                                <dt class="text-xs text-[#263632]/65">Last Submitted</dt>
+                                <dd class="text-[#263632]">{{ $doctor->nch_submitted_at->format('M d, Y h:i A') }}</dd>
+                            </div>
+                        @endif
+                        @if($doctor->nch_reviewed_at)
+                            <div>
+                                <dt class="text-xs text-[#263632]/65">Last Reviewed</dt>
+                                <dd class="text-[#263632]">{{ $doctor->nch_reviewed_at->format('M d, Y h:i A') }}</dd>
+                            </div>
+                        @endif
+                        @if($doctor->nch_review_reason)
+                            <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200">
+                                <dt class="text-xs font-semibold text-amber-900">Admin Review Feedback</dt>
+                                <dd class="text-xs text-amber-800 mt-1">{{ $doctor->nch_review_reason }}</dd>
+                            </div>
+                        @endif
+                    </dl>
+
+                    <div class="pt-4 border-t border-[#123F3B]/10">
+                        <h3 class="text-xs font-semibold uppercase tracking-wider text-[#16766D] mb-2.5">Submitted Documents ({{ $documents->count() }})</h3>
+                        @forelse($documents as $doc)
+                            <div class="flex items-center justify-between py-2 border-b border-[#123F3B]/10 last:border-0 text-xs">
+                                <div>
+                                    <div class="font-semibold text-[#123F3B]">{{ $doc->type_label }}</div>
+                                    <div class="text-[#263632]/65">{{ $doc->original_name }}</div>
+                                </div>
+                                <a href="{{ route('verification.documents.download', $doc) }}" class="px-3 py-1.5 rounded-lg bg-[#F7F5EF] text-[#123F3B] font-semibold hover:bg-[#123F3B] hover:text-white transition-colors">
+                                    Download
+                                </a>
+                            </div>
+                        @empty
+                            <p class="text-xs text-[#263632]/65">No verification documents uploaded yet.</p>
+                        @endforelse
+                    </div>
+                </div>
+            </div>
+
+            <div class="lg:col-span-7 bg-white rounded-3xl p-6 sm:p-8 border border-[#123F3B]/10 shadow-sm">
+                <h2 class="text-lg font-bold text-[#123F3B]">
+                    {{ in_array($doctor->nch_verification_status, ['rejected', 'more_info_required'], true) ? 'Resubmit NCH Verification Documents' : 'Submit NCH Verification Documents' }}
+                </h2>
+                <p class="text-xs text-[#263632]/70 mt-1">
+                    Upload clear PDF, JPG, or PNG copies (max 4 MB each). Documents are stored privately and visible only to you and authorized administrators.
+                </p>
+
+                @if($doctor->isNchVerified())
+                    <div class="mt-6 p-4 rounded-2xl bg-[#16766D]/10 border border-[#16766D]/25 text-sm text-[#123F3B]">
+                        Your NCH registration is verified. No further document submission is required.
+                    </div>
+                @else
+                    <form wire:submit="submitVerification" class="mt-5 space-y-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-[#123F3B] mb-1">NCH Registration Number *</label>
+                            <input type="text" wire:model="nch_registration_number" class="w-full rounded-xl border border-[#123F3B]/20 bg-[#F7F5EF]/40 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#16766D]">
+                            @error('nch_registration_number') <span class="text-xs text-red-600 mt-1 block">{{ $message }}</span> @enderror
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-[#123F3B] mb-1">NCH Registration Certificate (PDF, JPG, PNG) *</label>
+                            <input type="file" wire:model="nch_certificate" accept=".pdf,.jpg,.jpeg,.png" class="w-full text-xs text-[#263632] file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-[#123F3B] file:text-white hover:file:bg-[#16766D]">
+                            @error('nch_certificate') <span class="text-xs text-red-600 mt-1 block">{{ $message }}</span> @enderror
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-[#123F3B] mb-1">Qualification Certificate (Optional — PDF, JPG, PNG)</label>
+                            <input type="file" wire:model="qualification_certificate" accept=".pdf,.jpg,.jpeg,.png" class="w-full text-xs text-[#263632] file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-[#F7F5EF] file:text-[#123F3B] hover:file:bg-[#123F3B]/10">
+                            @error('qualification_certificate') <span class="text-xs text-red-600 mt-1 block">{{ $message }}</span> @enderror
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-[#123F3B] mb-1">Additional Supporting Document (Optional — PDF, JPG, PNG)</label>
+                            <input type="file" wire:model="supporting_document" accept=".pdf,.jpg,.jpeg,.png" class="w-full text-xs text-[#263632] file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-[#F7F5EF] file:text-[#123F3B] hover:file:bg-[#123F3B]/10">
+                            @error('supporting_document') <span class="text-xs text-red-600 mt-1 block">{{ $message }}</span> @enderror
+                        </div>
+
+                        <div class="pt-3 border-t border-[#123F3B]/10 flex justify-end">
+                            <button type="submit" wire:loading.attr="disabled" class="px-6 py-3 rounded-xl bg-[#123F3B] text-white text-sm font-semibold hover:bg-[#16766D] transition-colors cursor-pointer">
+                                <span wire:loading.remove>Submit for Verification</span>
+                                <span wire:loading>Uploading...</span>
+                            </button>
+                        </div>
+                    </form>
+                @endif
+            </div>
         </div>
     @endif
 </div>

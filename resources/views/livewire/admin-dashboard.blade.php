@@ -76,8 +76,16 @@
             <input type="text" wire:model.live.debounce.300ms="search" placeholder="Search doctors by name, email, city, NCH number..." class="w-full md:w-96 rounded-xl border border-[#123F3B]/20 bg-[#F7F5EF]/50 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#16766D]">
 
             <div class="flex flex-wrap gap-2">
-                @foreach(['all' => 'All', 'pending' => 'Pending', 'approved' => 'Approved', 'rejected' => 'Rejected'] as $key => $label)
-                    <button type="button" wire:click="$set('statusFilter', '{{ $key }}')" class="px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer {{ $statusFilter === $key ? 'bg-[#16766D] text-white' : 'bg-[#F7F5EF] text-[#123F3B] hover:bg-[#123F3B]/10' }}">
+                @foreach([
+                    'all' => 'All Doctors',
+                    'pending' => 'Pending Apps',
+                    'approved' => 'Approved',
+                    'rejected' => 'Rejected',
+                    'nch_pending' => 'NCH Pending',
+                    'nch_verified' => 'NCH Verified',
+                    'nch_unverified' => 'NCH Unverified',
+                ] as $key => $label)
+                    <button type="button" wire:click="$set('statusFilter', '{{ $key }}')" class="px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer {{ $statusFilter === $key ? 'bg-[#16766D] text-white' : 'bg-[#F7F5EF] text-[#123F3B] hover:bg-[#123F3B]/10' }}">
                         {{ $label }}
                     </button>
                 @endforeach
@@ -125,8 +133,13 @@
                                 <select wire:change="updateNchVerification({{ $doc->id }}, $event.target.value)" class="rounded-lg border border-[#123F3B]/20 bg-white px-2.5 py-1.5 text-xs font-medium text-[#123F3B] focus:outline-none focus:ring-2 focus:ring-[#16766D]">
                                     <option value="unverified" @selected($doc->nch_verification_status === 'unverified')>Unverified</option>
                                     <option value="pending_review" @selected($doc->nch_verification_status === 'pending_review')>Pending Review</option>
+                                    <option value="more_info_required" @selected($doc->nch_verification_status === 'more_info_required')>More Info Required</option>
+                                    <option value="rejected" @selected($doc->nch_verification_status === 'rejected')>Rejected</option>
                                     <option value="verified" @selected($doc->nch_verification_status === 'verified')>Verified (Demo)</option>
                                 </select>
+                                @if($doc->verification_documents_count > 0)
+                                    <span class="block text-[10px] text-[#16766D] font-semibold mt-1">{{ $doc->verification_documents_count }} {{ Str::plural('doc', $doc->verification_documents_count) }}</span>
+                                @endif
                             </td>
                             <td class="py-4 px-4 text-right">
                                 <div class="inline-flex flex-wrap justify-end gap-1.5">
@@ -153,6 +166,10 @@
                     @endforelse
                 </tbody>
             </table>
+        </div>
+
+        <div class="mt-4">
+            {{ $doctors->links() }}
         </div>
     @elseif($activeTab === 'appointments')
         <div class="bg-white rounded-2xl border border-[#123F3B]/10 shadow-sm overflow-x-auto">
@@ -257,10 +274,56 @@
                 </dl>
 
                 <div class="mt-5">
-                    <label class="block text-xs font-semibold text-[#123F3B] mb-1.5">Admin Review Notes</label>
+                    <label class="block text-xs font-semibold text-[#123F3B] mb-1.5">Admin Review Notes (Internal)</label>
                     <textarea wire:model="adminNotes" rows="2" class="w-full rounded-xl border border-[#123F3B]/20 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#16766D]" placeholder="Optional notes about verification or application..."></textarea>
                     <div class="mt-2 flex justify-end">
                         <button type="button" wire:click="saveNotes" class="px-4 py-1.5 rounded-lg bg-[#F7F5EF] text-[#123F3B] text-xs font-semibold hover:bg-[#123F3B]/10 cursor-pointer">Save Notes</button>
+                    </div>
+                </div>
+
+                {{-- NCH Verification Documents & Review --}}
+                <div class="mt-5 pt-5 border-t border-[#123F3B]/10 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-sm font-bold text-[#123F3B]">NCH Verification Review</h3>
+                        <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#F7F5EF] text-[#123F3B]">
+                            {{ str_replace('_', ' ', ucfirst($selectedDoctor->nch_verification_status)) }}
+                        </span>
+                    </div>
+
+                    @if($selectedDoctor->verificationDocuments->isNotEmpty())
+                        <div class="space-y-1.5 bg-[#F7F5EF]/60 p-3 rounded-xl border border-[#123F3B]/10">
+                            @foreach($selectedDoctor->verificationDocuments as $doc)
+                                <div class="flex items-center justify-between text-xs py-1">
+                                    <div>
+                                        <span class="font-semibold text-[#123F3B]">{{ $doc->type_label }}</span>
+                                        <span class="text-[#263632]/70 ml-1">({{ $doc->original_name }})</span>
+                                    </div>
+                                    <a href="{{ route('verification.documents.download', $doc) }}" class="px-2.5 py-1 rounded-lg bg-white border border-[#123F3B]/15 font-semibold text-[#123F3B] hover:bg-[#123F3B] hover:text-white">
+                                        Download
+                                    </a>
+                                </div>
+                            @endforeach
+                        </div>
+                    @else
+                        <p class="text-xs text-[#263632]/65">No verification documents uploaded by this doctor yet.</p>
+                    @endif
+
+                    <div>
+                        <label class="block text-xs font-semibold text-[#123F3B] mb-1">Verification Reason / Feedback (required for Reject or More Info)</label>
+                        <textarea wire:model="verificationReason" rows="2" class="w-full rounded-xl border border-[#123F3B]/20 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#16766D]" placeholder="Enter reason for rejection or requested clarification..."></textarea>
+                        @error('verificationReason') <span class="text-xs text-red-600 mt-1 block">{{ $message }}</span> @enderror
+                    </div>
+
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" wire:click="reviewNchVerification({{ $selectedDoctor->id }}, 'verified')" class="px-3.5 py-2 rounded-xl bg-[#16766D] text-white text-xs font-semibold hover:bg-[#123F3B] cursor-pointer">
+                            Mark NCH Verified
+                        </button>
+                        <button type="button" wire:click="reviewNchVerification({{ $selectedDoctor->id }}, 'more_info_required')" class="px-3.5 py-2 rounded-xl bg-amber-600 text-white text-xs font-semibold hover:bg-amber-700 cursor-pointer">
+                            Request More Info
+                        </button>
+                        <button type="button" wire:click="reviewNchVerification({{ $selectedDoctor->id }}, 'rejected')" class="px-3.5 py-2 rounded-xl bg-red-600 text-white text-xs font-semibold hover:bg-red-700 cursor-pointer">
+                            Reject Verification
+                        </button>
                     </div>
                 </div>
 

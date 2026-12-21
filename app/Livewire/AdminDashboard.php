@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Mail\DoctorApplicationStatusMail;
+use App\Mail\NchVerificationStatusMail;
 use App\Models\Appointment;
 use App\Models\Clinic;
 use App\Models\ContactMessage;
@@ -13,17 +14,21 @@ use Illuminate\Support\Facades\Mail;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
+use Livewire\WithPagination;
 
 #[Layout('layouts.app')]
 #[Title('Admin Dashboard — HOMEOCARE Pakistan')]
 class AdminDashboard extends Component
 {
+    use WithPagination;
+
     public string $search = '';
     public string $statusFilter = 'all';
     public string $activeTab = 'doctors'; // doctors, appointments, messages
 
     public ?int $viewingDoctorId = null;
     public string $adminNotes = '';
+    public string $verificationReason = '';
     public string $flashMessage = '';
 
     public function mount(): void
@@ -31,6 +36,16 @@ class AdminDashboard extends Component
         if (!Auth::check() || Auth::user()->role !== 'admin') {
             $this->redirectRoute('admin.login', navigate: false);
         }
+    }
+
+    public function updatingSearch(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatingStatusFilter(): void
+    {
+        $this->resetPage();
     }
 
     public function logout(): void
@@ -46,12 +61,16 @@ class AdminDashboard extends Component
         $doctor = Doctor::findOrFail($id);
         $this->viewingDoctorId = $doctor->id;
         $this->adminNotes = $doctor->admin_notes ?? '';
+        $this->verificationReason = $doctor->nch_review_reason ?? '';
+        $this->resetErrorBag('verificationReason');
     }
 
     public function closeModal(): void
     {
         $this->viewingDoctorId = null;
         $this->adminNotes = '';
+        $this->verificationReason = '';
+        $this->resetErrorBag('verificationReason');
     }
 
     public function saveNotes(): void
@@ -109,12 +128,62 @@ class AdminDashboard extends Component
 
     public function updateNchVerification(int $id, string $status): void
     {
-        if (!in_array($status, ['unverified', 'pending_review', 'verified'], true)) {
+        if (!in_array($status, ['unverified', 'pending_review', 'verified', 'rejected', 'more_info_required'], true)) {
             return;
         }
         $doctor = Doctor::findOrFail($id);
-        $doctor->update(['nch_verification_status' => $status]);
+        $changed = $doctor->nch_verification_status !== $status;
+
+        $doctor->update([
+            'nch_verification_status' => $status,
+            'nch_reviewed_at' => now(),
+        ]);
+
+        if ($changed && !empty($doctor->email) && in_array($status, ['verified', 'rejected', 'more_info_required'], true)) {
+            try {
+                Mail::to($doctor->email)->send(new NchVerificationStatusMail($doctor));
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
         $this->flashMessage = "NCH verification status updated to '{$status}' for {$doctor->full_name}.";
+    }
+
+    public function reviewNchVerification(int $id, string $status): void
+    {
+        if (!in_array($status, ['verified', 'rejected', 'more_info_required'], true)) {
+            return;
+        }
+
+        if (in_array($status, ['rejected', 'more_info_required'], true)) {
+            $this->validate([
+                'verificationReason' => 'required|string|min:5|max:1000',
+            ], [
+                'verificationReason.required' => 'Please provide a reason or review note when rejecting or requesting more information.',
+            ]);
+        }
+
+        $doctor = Doctor::findOrFail($id);
+        $changed = $doctor->nch_verification_status !== $status;
+
+        $doctor->update([
+            'nch_verification_status' => $status,
+            'nch_reviewed_at' => now(),
+            'nch_review_reason' => in_array($status, ['rejected', 'more_info_required'], true)
+                ? trim($this->verificationReason)
+                : ($this->verificationReason ? trim($this->verificationReason) : null),
+        ]);
+
+        if ($changed && !empty($doctor->email)) {
+            try {
+                Mail::to($doctor->email)->send(new NchVerificationStatusMail($doctor));
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
+        $this->flashMessage = "NCH verification marked as '" . str_replace('_', ' ', $status) . "' for {$doctor->full_name}.";
     }
 
     public function toggleFeatured(int $id): void
@@ -137,7 +206,7 @@ class AdminDashboard extends Component
             'stores' => MedicalStore::count(),
         ];
 
-        $doctorQuery = Doctor::query();
+        $doctorQuery = Doctor::withCount('verificationDocuments');
 
         if ($this->search !== '') {
             $term = '%' . trim($this->search) . '%';
@@ -150,12 +219,18 @@ class AdminDashboard extends Component
             });
         }
 
-        if ($this->statusFilter !== 'all') {
-            $doctorQuery->where('application_status', $this->statusFilter);
-        }
+        match ($this->statusFilter) {
+            'pending', 'approved', 'rejected' => $doctorQuery->where('application_status', $this->statusFilter),
+            'nch_pending' => $doctorQuery->where('nch_verification_status', 'pending_review'),
+            'nch_verified' => $doctorQuery->where('nch_verification_status', 'verified'),
+            'nch_unverified' => $doctorQuery->whereIn('nch_verification_status', ['unverified', 'rejected', 'more_info_required']),
+            default => null,
+        };
 
-        $doctors = $doctorQuery->latest()->get();
-        $selectedDoctor = $this->viewingDoctorId ? Doctor::find($this->viewingDoctorId) : null;
+        $doctors = $doctorQuery->latest()->paginate(10);
+        $selectedDoctor = $this->viewingDoctorId
+            ? Doctor::with('verificationDocuments')->find($this->viewingDoctorId)
+            : null;
         $appointments = Appointment::with('doctor')->latest()->take(20)->get();
         $messages = ContactMessage::latest()->take(20)->get();
 

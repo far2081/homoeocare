@@ -28,6 +28,9 @@ class Doctor extends Model
         'experience_years',
         'application_status',
         'nch_verification_status',
+        'nch_submitted_at',
+        'nch_reviewed_at',
+        'nch_review_reason',
         'admin_notes',
         'is_featured',
         'is_demo',
@@ -38,6 +41,8 @@ class Doctor extends Model
         'is_demo' => 'boolean',
         'consultation_fee' => 'integer',
         'experience_years' => 'integer',
+        'nch_submitted_at' => 'datetime',
+        'nch_reviewed_at' => 'datetime',
     ];
 
     public function user(): BelongsTo
@@ -48,6 +53,11 @@ class Doctor extends Model
     public function appointments(): HasMany
     {
         return $this->hasMany(Appointment::class);
+    }
+
+    public function verificationDocuments(): HasMany
+    {
+        return $this->hasMany(DoctorVerificationDocument::class);
     }
 
     public function getSpecialtiesListAttribute(): array

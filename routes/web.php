@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\VerificationDocumentController;
 use App\Livewire\AboutPage;
 use App\Livewire\AdminDashboard;
 use App\Livewire\AdminLogin;
@@ -27,6 +28,8 @@ Route::get('/stores', StoreDirectory::class)->name('stores.index');
 Route::get('/register-doctor', DoctorRegistration::class)->name('doctors.register');
 Route::get('/doctor/login', DoctorLogin::class)->name('doctor.login');
 Route::get('/doctor/dashboard', DoctorDashboard::class)->middleware('doctor')->name('doctor.dashboard');
+Route::get('/verification-documents/{document}', [VerificationDocumentController::class, 'download'])
+    ->name('verification.documents.download');
 Route::get('/patient/register', PatientRegister::class)->name('patient.register');
 Route::get('/patient/login', PatientLogin::class)->name('patient.login');
 Route::get('/patient/forgot-password', PatientForgotPassword::class)->name('patient.password.request');

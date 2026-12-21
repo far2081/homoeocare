@@ -3,21 +3,28 @@
 namespace App\Livewire;
 
 use App\Mail\AppointmentStatusMail;
+use App\Mail\NchVerificationStatusMail;
 use App\Models\Appointment;
 use App\Models\Doctor;
+use App\Models\DoctorVerificationDocument;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
+use Livewire\WithFileUploads;
 
 #[Layout('layouts.app')]
 #[Title('Doctor Dashboard — HOMEOCARE Pakistan')]
 class DoctorDashboard extends Component
 {
+    use WithFileUploads;
+
     public Doctor $doctor;
 
-    public string $activeTab = 'appointments'; // appointments, profile
+    public string $activeTab = 'appointments'; // appointments, profile, verification
     public string $flashMessage = '';
 
     // Editable clinic/practice fields
@@ -31,6 +38,12 @@ class DoctorDashboard extends Component
     public string $consultation_availability = '';
     public ?int $consultation_fee = null;
     public int $experience_years = 5;
+
+    // NCH Verification submission fields
+    public string $nch_registration_number = '';
+    public $nch_certificate = null;
+    public $qualification_certificate = null;
+    public $supporting_document = null;
 
     public function mount(): void
     {
@@ -57,6 +70,7 @@ class DoctorDashboard extends Component
         $this->consultation_availability = $this->doctor->consultation_availability ?? '';
         $this->consultation_fee = $this->doctor->consultation_fee;
         $this->experience_years = $this->doctor->experience_years ?? 5;
+        $this->nch_registration_number = $this->doctor->nch_registration_number ?? '';
     }
 
     public function updateProfile(): void
@@ -78,6 +92,70 @@ class DoctorDashboard extends Component
         $this->doctor->update($validated);
         $this->doctor->refresh();
         $this->flashMessage = 'Practice profile updated successfully.';
+    }
+
+    public function submitVerification(): void
+    {
+        if ($this->doctor->nch_verification_status === 'verified') {
+            return;
+        }
+
+        $this->validate([
+            'nch_registration_number' => 'required|string|min:3|max:80',
+            'nch_certificate' => 'required|file|mimes:pdf,jpg,jpeg,png|max:4096',
+            'qualification_certificate' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:4096',
+            'supporting_document' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:4096',
+        ], [
+            'nch_certificate.required' => 'Please upload your NCH registration certificate (PDF, JPG, or PNG).',
+            'nch_certificate.mimes' => 'Only PDF, JPG, and PNG files are allowed.',
+            'qualification_certificate.mimes' => 'Only PDF, JPG, and PNG files are allowed.',
+            'supporting_document.mimes' => 'Only PDF, JPG, and PNG files are allowed.',
+        ]);
+
+        $this->storeVerificationDocument($this->nch_certificate, 'nch_certificate');
+
+        if ($this->qualification_certificate instanceof UploadedFile) {
+            $this->storeVerificationDocument($this->qualification_certificate, 'qualification_certificate');
+        }
+
+        if ($this->supporting_document instanceof UploadedFile) {
+            $this->storeVerificationDocument($this->supporting_document, 'supporting_document');
+        }
+
+        $this->doctor->update([
+            'nch_registration_number' => $this->nch_registration_number,
+            'nch_verification_status' => 'pending_review',
+            'nch_submitted_at' => now(),
+        ]);
+
+        $this->doctor->refresh();
+        $this->reset(['nch_certificate', 'qualification_certificate', 'supporting_document']);
+
+        if (!empty($this->doctor->email)) {
+            try {
+                Mail::to($this->doctor->email)->send(new NchVerificationStatusMail($this->doctor));
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
+        $this->flashMessage = 'NCH verification documents submitted for administrative review.';
+    }
+
+    protected function storeVerificationDocument(UploadedFile $file, string $type): void
+    {
+        $extension = strtolower($file->getClientOriginalExtension() ?: $file->extension() ?: 'bin');
+        $safeFilename = Str::uuid()->toString() . '.' . $extension;
+        $storedPath = $file->storeAs('nch-documents/' . $this->doctor->id, $safeFilename, 'local');
+
+        DoctorVerificationDocument::create([
+            'doctor_id' => $this->doctor->id,
+            'document_type' => $type,
+            'stored_path' => $storedPath,
+            'original_name' => Str::limit(basename($file->getClientOriginalName()), 150, ''),
+            'mime_type' => $file->getMimeType() ?? 'application/octet-stream',
+            'file_size' => $file->getSize() ?? 0,
+        ]);
     }
 
     public function updateAppointmentStatus(int $appointmentId, string $status): void
@@ -118,8 +196,9 @@ class DoctorDashboard extends Component
     public function render()
     {
         $appointments = $this->doctor->appointments()->latest()->get();
+        $documents = $this->doctor->verificationDocuments()->latest()->get();
         $cities = ['Karachi', 'Lahore', 'Islamabad', 'Rawalpindi', 'Faisalabad', 'Multan', 'Peshawar', 'Quetta', 'Sialkot', 'Gujranwala'];
 
-        return view('livewire.doctor-dashboard', compact('appointments', 'cities'));
+        return view('livewire.doctor-dashboard', compact('appointments', 'documents', 'cities'));
     }
 }
