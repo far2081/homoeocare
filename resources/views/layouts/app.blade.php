@@ -30,59 +30,80 @@
 <body class="min-h-screen flex flex-col bg-[#F7F5EF] text-[#263632] overflow-x-hidden">
 
     {{-- Top Navigation --}}
-    <header x-data="{ mobileOpen: false }" class="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-[#123F3B]/10">
+    <header x-data="{ mobileOpen: false, loginOpen: false, registerOpen: false }" @keydown.escape.window="mobileOpen = false; loginOpen = false; registerOpen = false" class="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-[#123F3B]/10">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="flex items-center justify-between h-20">
-                {{-- Brand --}}
-                <a href="{{ route('home') }}" class="flex items-center gap-3 group">
+            <div class="flex items-center justify-between h-16 gap-4">
+                {{-- Left: HOMEOCARE Logo --}}
+                <a href="{{ route('home') }}" class="flex items-center gap-2.5 shrink-0 group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#16766D] rounded-xl">
                     @if(!empty($siteSettings['logo_path']))
-                        <img src="{{ asset('storage/' . $siteSettings['logo_path']) }}" alt="{{ $siteSettings['platform_name'] }}" class="w-11 h-11 rounded-xl object-cover shadow-sm">
+                        <img src="{{ asset('storage/' . $siteSettings['logo_path']) }}" alt="{{ $siteSettings['platform_name'] }}" class="w-9 h-9 rounded-xl object-cover shadow-sm shrink-0">
                     @else
-                        <div class="w-11 h-11 rounded-xl bg-[#123F3B] flex items-center justify-center shadow-sm group-hover:bg-[#16766D] transition-colors">
-                            <svg class="w-6 h-6 text-[#C5A66A]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <div class="w-9 h-9 rounded-xl bg-[#123F3B] flex items-center justify-center shadow-sm group-hover:bg-[#16766D] transition-colors shrink-0">
+                            <svg class="w-5 h-5 text-[#C5A66A]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                                 <path d="M12 21c-4.5-2.5-7-6.2-7-10.5C5 6.5 8 3.5 12 3c4 .5 7 3.5 7 7.5 0 4.3-2.5 8-7 10.5z"/>
                                 <path d="M12 8v7"/>
                                 <path d="M8.5 11.5h7"/>
                             </svg>
                         </div>
                     @endif
-                    <div>
-                        <div class="flex items-center gap-1.5">
-                            <span class="text-lg font-bold tracking-tight text-[#123F3B]">{{ $siteSettings['platform_name'] }}</span>
-                        </div>
-                        <p class="text-[11px] font-medium tracking-wider uppercase text-[#16766D]">{{ $siteSettings['tagline'] }}</p>
+                    <div class="leading-tight whitespace-nowrap">
+                        <span class="block text-base font-bold tracking-tight text-[#123F3B]">{{ $siteSettings['platform_name'] }}</span>
+                        <span class="block text-[10px] font-semibold tracking-wider uppercase text-[#16766D]">{{ $siteSettings['tagline'] }}</span>
                     </div>
                 </a>
 
-                {{-- Desktop Navigation --}}
-                <nav class="hidden lg:flex items-center gap-7 text-sm font-medium">
-                    <a href="{{ route('home') }}" class="transition-colors {{ request()->routeIs('home') ? 'text-[#16766D] font-semibold' : 'text-[#263632]/80 hover:text-[#123F3B]' }}">Home</a>
-                    <a href="{{ route('doctors.index') }}" class="transition-colors {{ request()->routeIs('doctors.*') ? 'text-[#16766D] font-semibold' : 'text-[#263632]/80 hover:text-[#123F3B]' }}">Find a Doctor</a>
-                    <a href="{{ route('clinics.index') }}" class="transition-colors {{ request()->routeIs('clinics.*') ? 'text-[#16766D] font-semibold' : 'text-[#263632]/80 hover:text-[#123F3B]' }}">Clinics</a>
-                    <a href="{{ route('stores.index') }}" class="transition-colors {{ request()->routeIs('stores.*') ? 'text-[#16766D] font-semibold' : 'text-[#263632]/80 hover:text-[#123F3B]' }}">Medical Stores</a>
-                    <a href="{{ route('how-it-works') }}" class="transition-colors {{ request()->routeIs('how-it-works') ? 'text-[#16766D] font-semibold' : 'text-[#263632]/80 hover:text-[#123F3B]' }}">How It Works</a>
-                    <a href="{{ route('about') }}" class="transition-colors {{ request()->routeIs('about') ? 'text-[#16766D] font-semibold' : 'text-[#263632]/80 hover:text-[#123F3B]' }}">About</a>
-                    <a href="{{ route('contact') }}" class="transition-colors {{ request()->routeIs('contact') ? 'text-[#16766D] font-semibold' : 'text-[#263632]/80 hover:text-[#123F3B]' }}">Contact</a>
+                {{-- Center: Desktop Navigation Links --}}
+                <nav aria-label="Primary Navigation" class="hidden lg:flex items-center justify-center gap-7 text-sm font-medium">
+                    <a href="{{ route('home') }}" class="whitespace-nowrap py-1.5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#16766D] rounded-md {{ request()->routeIs('home') ? 'text-[#16766D] font-semibold' : 'text-[#263632]/80 hover:text-[#123F3B]' }}">Home</a>
+                    <a href="{{ route('about') }}" class="whitespace-nowrap py-1.5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#16766D] rounded-md {{ request()->routeIs('about') ? 'text-[#16766D] font-semibold' : 'text-[#263632]/80 hover:text-[#123F3B]' }}">About</a>
+                    <a href="{{ route('how-it-works') }}" class="whitespace-nowrap py-1.5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#16766D] rounded-md {{ request()->routeIs('how-it-works') ? 'text-[#16766D] font-semibold' : 'text-[#263632]/80 hover:text-[#123F3B]' }}">How It Works</a>
+                    <a href="{{ route('doctors.index') }}" class="whitespace-nowrap py-1.5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#16766D] rounded-md {{ request()->routeIs('doctors.*') ? 'text-[#16766D] font-semibold' : 'text-[#263632]/80 hover:text-[#123F3B]' }}">Find Doctors</a>
+                    <a href="{{ route('contact') }}" class="whitespace-nowrap py-1.5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#16766D] rounded-md {{ request()->routeIs('contact') ? 'text-[#16766D] font-semibold' : 'text-[#263632]/80 hover:text-[#123F3B]' }}">Contact</a>
                 </nav>
 
-                {{-- Desktop Actions --}}
-                <div class="hidden lg:flex items-center gap-2.5">
-                    <a href="{{ route('patient.login') }}" class="px-3 py-2 rounded-lg text-sm font-medium text-[#16766D] hover:bg-[#F7F5EF] transition-colors">
-                        Patient Portal
-                    </a>
-                    <a href="{{ route('doctor.login') }}" class="px-3 py-2 rounded-lg text-sm font-medium text-[#123F3B] hover:bg-[#F7F5EF] transition-colors">
-                        Doctor Portal
-                    </a>
-                    <a href="{{ route('admin.dashboard') }}" class="px-3 py-2 rounded-lg text-sm font-medium text-[#123F3B]/75 hover:bg-[#F7F5EF] transition-colors">
-                        Admin
-                    </a>
-                    <a href="{{ route('doctors.register') }}" class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-[#123F3B] text-white hover:bg-[#16766D] shadow-sm transition-colors">
-                        Join as a Doctor
-                    </a>
+                {{-- Right: Desktop Login & Register Actions --}}
+                <div class="hidden lg:flex items-center gap-2.5 shrink-0">
+                    @auth
+                        @php
+                            $dashboardRoute = match(auth()->user()->role) {
+                                'admin' => route('admin.dashboard'),
+                                'doctor' => route('doctor.dashboard'),
+                                default => route('patient.dashboard'),
+                            };
+                        @endphp
+                        <a href="{{ $dashboardRoute }}" class="inline-flex items-center justify-center h-10 px-4 rounded-xl text-sm font-semibold bg-[#16766D] text-white hover:bg-[#123F3B] shadow-sm transition-colors whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-[#16766D]">
+                            My Dashboard
+                        </a>
+                    @else
+                        {{-- Login Dropdown --}}
+                        <div class="relative" @click.outside="loginOpen = false">
+                            <button @click="loginOpen = !loginOpen; registerOpen = false" :aria-expanded="loginOpen" type="button" class="inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-xl text-sm font-medium border border-[#123F3B]/20 text-[#123F3B] bg-white hover:bg-[#F7F5EF] transition-colors whitespace-nowrap cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#16766D]">
+                                <span>Login</span>
+                                <svg class="w-3.5 h-3.5 text-[#123F3B]/70" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                            </button>
+                            <div x-show="loginOpen" x-cloak x-transition class="absolute right-0 mt-2 w-48 rounded-2xl bg-white shadow-lg border border-[#123F3B]/10 py-1.5 z-50">
+                                <a href="{{ route('patient.login') }}" class="block px-4 py-2 text-sm text-[#263632] hover:bg-[#F7F5EF] hover:text-[#16766D]">Patient Login</a>
+                                <a href="{{ route('doctor.login') }}" class="block px-4 py-2 text-sm text-[#263632] hover:bg-[#F7F5EF] hover:text-[#16766D]">Doctor Login</a>
+                                <a href="{{ route('admin.login') }}" class="block px-4 py-2 text-xs text-[#263632]/75 border-t border-[#123F3B]/10 mt-1 pt-2 hover:bg-[#F7F5EF] hover:text-[#123F3B]">Admin Portal</a>
+                            </div>
+                        </div>
+
+                        {{-- Register Dropdown --}}
+                        <div class="relative" @click.outside="registerOpen = false">
+                            <button @click="registerOpen = !registerOpen; loginOpen = false" :aria-expanded="registerOpen" type="button" class="inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-xl text-sm font-semibold bg-[#16766D] text-white hover:bg-[#123F3B] shadow-sm transition-colors whitespace-nowrap cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#16766D]">
+                                <span>Register</span>
+                                <svg class="w-3.5 h-3.5 text-white/80" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                            </button>
+                            <div x-show="registerOpen" x-cloak x-transition class="absolute right-0 mt-2 w-52 rounded-2xl bg-white shadow-lg border border-[#123F3B]/10 py-1.5 z-50">
+                                <a href="{{ route('patient.register') }}" class="block px-4 py-2 text-sm text-[#263632] hover:bg-[#F7F5EF] hover:text-[#16766D]">Patient Registration</a>
+                                <a href="{{ route('doctors.register') }}" class="block px-4 py-2 text-sm font-medium text-[#123F3B] hover:bg-[#F7F5EF] hover:text-[#16766D]">Join as a Doctor</a>
+                            </div>
+                        </div>
+                    @endauth
                 </div>
 
                 {{-- Mobile Menu Toggle --}}
-                <button @click="mobileOpen = !mobileOpen" type="button" class="lg:hidden p-2 rounded-lg text-[#123F3B] hover:bg-[#F7F5EF]" aria-label="Toggle Menu">
+                <button @click="mobileOpen = !mobileOpen" :aria-expanded="mobileOpen" type="button" class="lg:hidden inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-xl text-[#123F3B] hover:bg-[#F7F5EF] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#16766D]" aria-label="Toggle Menu">
                     <svg x-show="!mobileOpen" class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
                     <svg x-show="mobileOpen" x-cloak class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                 </button>
@@ -90,19 +111,27 @@
         </div>
 
         {{-- Mobile Navigation Drawer --}}
-        <div x-show="mobileOpen" x-cloak x-transition class="lg:hidden border-t border-[#123F3B]/10 bg-white px-4 py-4 space-y-2">
-            <a href="{{ route('home') }}" class="block px-3 py-2 rounded-lg text-sm font-medium {{ request()->routeIs('home') ? 'bg-[#F7F5EF] text-[#16766D]' : 'text-[#263632]' }}">Home</a>
-            <a href="{{ route('doctors.index') }}" class="block px-3 py-2 rounded-lg text-sm font-medium {{ request()->routeIs('doctors.*') ? 'bg-[#F7F5EF] text-[#16766D]' : 'text-[#263632]' }}">Find a Doctor</a>
-            <a href="{{ route('clinics.index') }}" class="block px-3 py-2 rounded-lg text-sm font-medium {{ request()->routeIs('clinics.*') ? 'bg-[#F7F5EF] text-[#16766D]' : 'text-[#263632]' }}">Clinics & Centers</a>
-            <a href="{{ route('stores.index') }}" class="block px-3 py-2 rounded-lg text-sm font-medium {{ request()->routeIs('stores.*') ? 'bg-[#F7F5EF] text-[#16766D]' : 'text-[#263632]' }}">Homeopathic Stores</a>
-            <a href="{{ route('how-it-works') }}" class="block px-3 py-2 rounded-lg text-sm font-medium {{ request()->routeIs('how-it-works') ? 'bg-[#F7F5EF] text-[#16766D]' : 'text-[#263632]' }}">How It Works</a>
-            <a href="{{ route('about') }}" class="block px-3 py-2 rounded-lg text-sm font-medium {{ request()->routeIs('about') ? 'bg-[#F7F5EF] text-[#16766D]' : 'text-[#263632]' }}">About HOMEOCARE</a>
-            <a href="{{ route('contact') }}" class="block px-3 py-2 rounded-lg text-sm font-medium {{ request()->routeIs('contact') ? 'bg-[#F7F5EF] text-[#16766D]' : 'text-[#263632]' }}">Contact</a>
-            <div class="pt-3 border-t border-[#123F3B]/10 flex flex-col gap-2">
-                <a href="{{ route('doctors.register') }}" class="w-full text-center px-4 py-2.5 rounded-xl text-sm font-semibold bg-[#123F3B] text-white">Join as a Doctor</a>
-                <a href="{{ route('patient.login') }}" class="w-full text-center px-4 py-2.5 rounded-xl text-sm font-medium border border-[#16766D]/30 text-[#16766D]">Patient Portal</a>
-                <a href="{{ route('doctor.login') }}" class="w-full text-center px-4 py-2.5 rounded-xl text-sm font-medium border border-[#123F3B]/20 text-[#123F3B]">Doctor Portal</a>
-                <a href="{{ route('admin.dashboard') }}" class="w-full text-center px-4 py-2.5 rounded-xl text-sm font-medium border border-[#123F3B]/20 text-[#123F3B]">Admin Portal</a>
+        <div x-show="mobileOpen" x-cloak x-transition class="lg:hidden border-t border-[#123F3B]/10 bg-white px-4 py-4 space-y-1">
+            <a href="{{ route('home') }}" class="flex items-center min-h-[44px] px-3.5 rounded-xl text-sm font-medium {{ request()->routeIs('home') ? 'bg-[#F7F5EF] text-[#16766D] font-semibold' : 'text-[#263632]' }}">Home</a>
+            <a href="{{ route('about') }}" class="flex items-center min-h-[44px] px-3.5 rounded-xl text-sm font-medium {{ request()->routeIs('about') ? 'bg-[#F7F5EF] text-[#16766D] font-semibold' : 'text-[#263632]' }}">About</a>
+            <a href="{{ route('how-it-works') }}" class="flex items-center min-h-[44px] px-3.5 rounded-xl text-sm font-medium {{ request()->routeIs('how-it-works') ? 'bg-[#F7F5EF] text-[#16766D] font-semibold' : 'text-[#263632]' }}">How It Works</a>
+            <a href="{{ route('doctors.index') }}" class="flex items-center min-h-[44px] px-3.5 rounded-xl text-sm font-medium {{ request()->routeIs('doctors.*') ? 'bg-[#F7F5EF] text-[#16766D] font-semibold' : 'text-[#263632]' }}">Find Doctors</a>
+            <a href="{{ route('contact') }}" class="flex items-center min-h-[44px] px-3.5 rounded-xl text-sm font-medium {{ request()->routeIs('contact') ? 'bg-[#F7F5EF] text-[#16766D] font-semibold' : 'text-[#263632]' }}">Contact</a>
+
+            <div class="pt-3 mt-2 border-t border-[#123F3B]/10 space-y-2">
+                @auth
+                    <a href="{{ $dashboardRoute }}" class="flex items-center justify-center min-h-[44px] w-full px-4 rounded-xl text-sm font-semibold bg-[#16766D] text-white">My Dashboard</a>
+                @else
+                    <div class="grid grid-cols-2 gap-2">
+                        <a href="{{ route('patient.login') }}" class="flex items-center justify-center min-h-[44px] px-3 rounded-xl text-sm font-medium border border-[#123F3B]/20 text-[#123F3B]">Patient Login</a>
+                        <a href="{{ route('doctor.login') }}" class="flex items-center justify-center min-h-[44px] px-3 rounded-xl text-sm font-medium border border-[#123F3B]/20 text-[#123F3B]">Doctor Login</a>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <a href="{{ route('patient.register') }}" class="flex items-center justify-center min-h-[44px] px-3 rounded-xl text-sm font-semibold bg-[#16766D] text-white">Patient Register</a>
+                        <a href="{{ route('doctors.register') }}" class="flex items-center justify-center min-h-[44px] px-3 rounded-xl text-sm font-semibold bg-[#123F3B] text-white">Join as Doctor</a>
+                    </div>
+                    <a href="{{ route('admin.login') }}" class="flex items-center justify-center min-h-[40px] w-full text-xs font-medium text-[#263632]/70 hover:text-[#123F3B]">Admin Portal</a>
+                @endauth
             </div>
         </div>
     </header>
