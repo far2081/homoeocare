@@ -35,4 +35,10 @@ return [
         ],
     ],
 
+    'google_places' => [
+        'key' => env('GOOGLE_PLACES_API_KEY'),
+        'endpoint' => env('GOOGLE_PLACES_ENDPOINT', 'https://places.googleapis.com/v1/places:searchText'),
+        'cache_ttl' => (int) env('GOOGLE_PLACES_CACHE_TTL', 3600),
+    ],
+
 ];

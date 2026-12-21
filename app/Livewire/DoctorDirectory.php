@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Models\Doctor;
+use App\Services\ExternalClinicSearchService;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
@@ -30,13 +31,16 @@ class DoctorDirectory extends Component
 
     public function render()
     {
-        $query = Doctor::where('application_status', 'approved');
+        $query = Doctor::where('application_status', 'approved')
+            ->withAvg('approvedReviews', 'rating')
+            ->withCount('approvedReviews');
 
         if ($this->search !== '') {
             $term = '%' . trim($this->search) . '%';
             $query->where(function ($q) use ($term) {
                 $q->where('full_name', 'like', $term)
                   ->orWhere('clinic_name', 'like', $term)
+                  ->orWhere('clinic_address', 'like', $term)
                   ->orWhere('qualification', 'like', $term)
                   ->orWhere('areas_of_practice', 'like', $term);
             });
@@ -52,7 +56,18 @@ class DoctorDirectory extends Component
 
         $doctors = $query->orderByDesc('is_featured')->latest()->get();
 
-        $cities = ['Karachi', 'Lahore', 'Islamabad', 'Rawalpindi', 'Faisalabad', 'Multan'];
+        $externalClinics = [];
+        $externalError = null;
+        $externalConfigured = false;
+
+        if ($this->search !== '' || $this->city !== '' || $doctors->isEmpty()) {
+            $external = app(ExternalClinicSearchService::class)->search($this->search, $this->city, $doctors);
+            $externalClinics = $external['results'];
+            $externalError = $external['error'];
+            $externalConfigured = $external['configured'];
+        }
+
+        $cities = ['Karachi', 'Lahore', 'Islamabad', 'Rawalpindi', 'Faisalabad', 'Multan', 'Peshawar', 'Quetta'];
         $specialties = [
             'Skin & Eczema',
             'Respiratory & Asthma',
@@ -66,6 +81,13 @@ class DoctorDirectory extends Component
             'Anxiety & Sleep',
         ];
 
-        return view('livewire.doctor-directory', compact('doctors', 'cities', 'specialties'));
+        return view('livewire.doctor-directory', compact(
+            'doctors',
+            'externalClinics',
+            'externalError',
+            'externalConfigured',
+            'cities',
+            'specialties'
+        ));
     }
 }
