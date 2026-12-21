@@ -3,6 +3,8 @@
 namespace App\Livewire;
 
 use App\Models\Appointment;
+use App\Models\DoctorReview;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
@@ -20,6 +22,10 @@ class PatientDashboard extends Component
     public string $errorMessage = '';
 
     public ?int $viewingAppointmentId = null;
+    public ?int $reviewingAppointmentId = null;
+    public int $reviewRating = 5;
+    public string $reviewTitle = '';
+    public string $reviewComment = '';
 
     // Profile fields
     public string $name = '';
@@ -51,6 +57,84 @@ class PatientDashboard extends Component
     public function closeModal(): void
     {
         $this->viewingAppointmentId = null;
+        $this->reviewingAppointmentId = null;
+        $this->resetErrorBag(['reviewRating', 'reviewTitle', 'reviewComment']);
+    }
+
+    public function canReview(Appointment $appointment): bool
+    {
+        return Auth::check()
+            && Auth::user()->role === 'patient'
+            && $appointment->user_id === Auth::id()
+            && $appointment->status === 'completed'
+            && !$appointment->review()->exists()
+            && $appointment->doctor?->user_id !== Auth::id();
+    }
+
+    public function openReviewModal(int $appointmentId): void
+    {
+        $appointment = Appointment::with('doctor')
+            ->where('id', $appointmentId)
+            ->where('user_id', Auth::id())
+            ->firstOrFail();
+
+        if (!$this->canReview($appointment)) {
+            $this->errorMessage = 'This appointment is not eligible for a review.';
+            return;
+        }
+
+        $this->reviewingAppointmentId = $appointment->id;
+        $this->reviewRating = 5;
+        $this->reviewTitle = '';
+        $this->reviewComment = '';
+        $this->resetErrorBag(['reviewRating', 'reviewTitle', 'reviewComment']);
+    }
+
+    public function submitReview(): void
+    {
+        if (!$this->reviewingAppointmentId) {
+            return;
+        }
+
+        $validated = $this->validate([
+            'reviewRating' => 'required|integer|min:1|max:5',
+            'reviewTitle' => 'nullable|string|max:120',
+            'reviewComment' => 'required|string|min:10|max:1000',
+        ]);
+
+        $appointment = Appointment::with('doctor')
+            ->where('id', $this->reviewingAppointmentId)
+            ->where('user_id', Auth::id())
+            ->firstOrFail();
+
+        if (!$this->canReview($appointment)) {
+            $this->errorMessage = 'This appointment is not eligible for a review.';
+            $this->reviewingAppointmentId = null;
+            return;
+        }
+
+        try {
+            DoctorReview::create([
+                'doctor_id' => $appointment->doctor_id,
+                'user_id' => Auth::id(),
+                'appointment_id' => $appointment->id,
+                'rating' => $validated['reviewRating'],
+                'title' => $validated['reviewTitle'] ? trim($validated['reviewTitle']) : null,
+                'comment' => trim($validated['reviewComment']),
+                'status' => 'pending',
+                'is_verified_patient' => true,
+            ]);
+        } catch (QueryException) {
+            $this->errorMessage = 'A review has already been submitted for this appointment.';
+            $this->reviewingAppointmentId = null;
+            return;
+        }
+
+        $this->reviewingAppointmentId = null;
+        $this->reset(['reviewTitle', 'reviewComment']);
+        $this->reviewRating = 5;
+        $this->errorMessage = '';
+        $this->flashMessage = 'Thank you! Your review has been submitted for moderation.';
     }
 
     public function canCancel(Appointment $appointment): bool
@@ -132,7 +216,7 @@ class PatientDashboard extends Component
                 ->count(),
         ];
 
-        $query = Appointment::with('doctor')->where('user_id', $userId);
+        $query = Appointment::with(['doctor', 'review'])->where('user_id', $userId);
 
         if ($this->activeTab === 'history') {
             $query->where(function ($q) use ($today) {

@@ -5,6 +5,8 @@ namespace App\Livewire;
 use App\Mail\AppointmentRequestedMail;
 use App\Models\Appointment;
 use App\Models\Doctor;
+use App\Models\DoctorReview;
+use App\Models\ReviewReport;
 use App\Services\AppointmentSlotService;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Auth;
@@ -29,6 +31,12 @@ class DoctorProfile extends Component
     public string $notes = '';
     public string $bookingError = '';
     public string $bookedSummary = '';
+
+    // Review reporting
+    public ?int $reportingReviewId = null;
+    public string $reportReason = '';
+    public string $reportFlash = '';
+    public string $reportError = '';
 
     public function mount(string $slug): void
     {
@@ -147,11 +155,91 @@ class DoctorProfile extends Component
         $this->appointmentSubmitted = true;
     }
 
+    public function openReportModal(int $reviewId): void
+    {
+        if (!Auth::check()) {
+            return;
+        }
+
+        DoctorReview::where('id', $reviewId)
+            ->where('doctor_id', $this->doctor->id)
+            ->where('status', 'approved')
+            ->firstOrFail();
+
+        $this->reportingReviewId = $reviewId;
+        $this->reportReason = '';
+        $this->reportError = '';
+        $this->reportFlash = '';
+        $this->resetErrorBag('reportReason');
+    }
+
+    public function closeReportModal(): void
+    {
+        $this->reportingReviewId = null;
+        $this->reportReason = '';
+        $this->reportError = '';
+    }
+
+    public function submitReport(): void
+    {
+        if (!Auth::check() || !$this->reportingReviewId) {
+            abort(403);
+        }
+
+        $validated = $this->validate([
+            'reportReason' => 'required|string|min:5|max:500',
+        ]);
+
+        $review = DoctorReview::where('id', $this->reportingReviewId)
+            ->where('doctor_id', $this->doctor->id)
+            ->where('status', 'approved')
+            ->firstOrFail();
+
+        try {
+            ReviewReport::create([
+                'doctor_review_id' => $review->id,
+                'user_id' => Auth::id(),
+                'reason' => trim($validated['reportReason']),
+                'status' => 'open',
+            ]);
+        } catch (QueryException) {
+            $this->reportError = 'You have already reported this review.';
+            return;
+        }
+
+        $this->reportingReviewId = null;
+        $this->reportReason = '';
+        $this->reportFlash = 'Thank you. Your report has been submitted for administrative review.';
+    }
+
     public function render()
     {
         $slotData = app(AppointmentSlotService::class)->getSlotsForDate($this->doctor, $this->preferred_date);
 
-        return view('livewire.doctor-profile', compact('slotData'))
-            ->title($this->doctor->full_name . ' — HOMEOCARE Pakistan');
+        $approvedReviews = DoctorReview::with('patient')
+            ->where('doctor_id', $this->doctor->id)
+            ->where('status', 'approved')
+            ->latest()
+            ->get();
+
+        $totalReviews = $approvedReviews->count();
+        $averageRating = $totalReviews > 0 ? round((float) $approvedReviews->avg('rating'), 1) : 0.0;
+
+        $ratingDistribution = [];
+        for ($star = 5; $star >= 1; $star--) {
+            $count = $approvedReviews->where('rating', $star)->count();
+            $ratingDistribution[$star] = [
+                'count' => $count,
+                'percent' => $totalReviews > 0 ? (int) round(($count / $totalReviews) * 100) : 0,
+            ];
+        }
+
+        return view('livewire.doctor-profile', compact(
+            'slotData',
+            'approvedReviews',
+            'totalReviews',
+            'averageRating',
+            'ratingDistribution'
+        ))->title($this->doctor->full_name . ' — HOMEOCARE Pakistan');
     }
 }

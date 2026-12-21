@@ -60,6 +60,9 @@
         <button type="button" wire:click="$set('activeTab', 'appointments')" class="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer {{ $activeTab === 'appointments' ? 'bg-[#123F3B] text-white' : 'bg-white text-[#123F3B] border border-[#123F3B]/15' }}">
             Appointment Requests ({{ $appointments->count() }})
         </button>
+        <button type="button" wire:click="$set('activeTab', 'reviews')" class="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer {{ $activeTab === 'reviews' ? 'bg-[#123F3B] text-white' : 'bg-white text-[#123F3B] border border-[#123F3B]/15' }}">
+            Reviews Moderation ({{ $pendingReviewsCount }} pending)
+        </button>
         <button type="button" wire:click="$set('activeTab', 'messages')" class="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer {{ $activeTab === 'messages' ? 'bg-[#123F3B] text-white' : 'bg-white text-[#123F3B] border border-[#123F3B]/15' }}">
             Contact Messages ({{ $messages->count() }})
         </button>
@@ -123,9 +126,135 @@
                             <td class="py-4 px-4">
                                 @if($doc->application_status === 'approved')
                                     <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-[#16766D]/15 text-[#16766D]">Approved</span>
-                                @elseif($doc->application_status === 'pending')
+                                @elseif($activeTab === 'reviews')
+        <div class="bg-white rounded-2xl p-4 border border-[#123F3B]/10 shadow-sm flex flex-col md:flex-row gap-4 justify-between">
+            <input type="text" wire:model.live.debounce.300ms="reviewSearch" placeholder="Search by doctor, patient, or review content..." class="w-full md:w-96 rounded-xl border border-[#123F3B]/20 bg-[#F7F5EF]/50 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#16766D]">
+
+            <div class="flex flex-wrap gap-2">
+                @foreach(['all' => 'All', 'pending' => 'Pending', 'approved' => 'Approved', 'hidden' => 'Hidden', 'removed' => 'Removed', 'reported' => 'Reported'] as $key => $label)
+                    <button type="button" wire:click="$set('reviewFilter', '{{ $key }}')" class="px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer {{ $reviewFilter === $key ? 'bg-[#16766D] text-white' : 'bg-[#F7F5EF] text-[#123F3B] hover:bg-[#123F3B]/10' }}">
+                        {{ $label }}
+                    </button>
+                @endforeach
+            </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-[#123F3B]/10 shadow-sm overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="border-b border-[#123F3B]/10 bg-[#F7F5EF]/70 text-[11px] font-semibold uppercase tracking-wider text-[#123F3B]/75">
+                        <th class="py-3.5 px-4">Doctor & Patient</th>
+                        <th class="py-3.5 px-4">Rating & Feedback</th>
+                        <th class="py-3.5 px-4">Status</th>
+                        <th class="py-3.5 px-4 text-right">Moderation</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-[#123F3B]/10 text-sm">
+                    @forelse($reviews as $rev)
+                        <tr class="hover:bg-[#F7F5EF]/40">
+                            <td class="py-3.5 px-4 text-xs">
+                                <div class="font-semibold text-[#123F3B]">{{ $rev->doctor?->full_name ?? 'N/A' }}</div>
+                                <div class="text-[#263632]/70">By: {{ $rev->patient?->name ?? 'Patient' }}</div>
+                            </td>
+                            <td class="py-3.5 px-4 text-xs max-w-md">
+                                <div class="font-bold text-[#C5A66A]">{{ $rev->rating }} ★ @if($rev->title)<span class="text-[#123F3B] ml-1">{{ $rev->title }}</span>@endif</div>
+                                <div class="text-[#263632]/80 mt-0.5 line-clamp-2">{{ $rev->comment }}</div>
+                            </td>
+                            <td class="py-3.5 px-4">
+                                <span class="px-2.5 py-1 rounded-full text-xs font-semibold {{ $rev->status === 'approved' ? 'bg-[#16766D]/15 text-[#16766D]' : ($rev->status === 'pending' ? 'bg-amber-100 text-amber-800' : 'bg-red-100 text-red-700') }}">
+                                    {{ ucfirst($rev->status) }}
+                                </span>
+                                @if($rev->open_reports_count > 0)
+                                    <span class="block mt-1 text-[10px] font-semibold text-red-600">{{ $rev->open_reports_count }} open {{ Str::plural('report', $rev->open_reports_count) }}</span>
+                                @endif
+                            </td>
+                            <td class="py-3.5 px-4 text-right">
+                                <div class="inline-flex gap-1.5">
+                                    <button type="button" wire:click="viewReview({{ $rev->id }})" class="px-3 py-1.5 rounded-lg border border-[#123F3B]/20 text-xs font-semibold text-[#123F3B] hover:bg-[#F7F5EF] cursor-pointer">
+                                        Moderate
+                                    </button>
+                                    @if($rev->status !== 'approved')
+                                        <button type="button" wire:click="moderateReview({{ $rev->id }}, 'approved')" class="px-3 py-1.5 rounded-lg bg-[#16766D] text-white text-xs font-semibold hover:bg-[#123F3B] cursor-pointer">
+                                            Approve
+                                        </button>
+                                    @endif
+                                </div>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="4" class="py-10 text-center text-sm text-[#263632]/70">No reviews match your filter.</td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    @elseif($doc->application_status === 'pending')
                                     <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">Pending</span>
-                                @else
+                                @elseif($activeTab === 'reviews')
+        <div class="bg-white rounded-2xl p-4 border border-[#123F3B]/10 shadow-sm flex flex-col md:flex-row gap-4 justify-between">
+            <input type="text" wire:model.live.debounce.300ms="reviewSearch" placeholder="Search by doctor, patient, or review content..." class="w-full md:w-96 rounded-xl border border-[#123F3B]/20 bg-[#F7F5EF]/50 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#16766D]">
+
+            <div class="flex flex-wrap gap-2">
+                @foreach(['all' => 'All', 'pending' => 'Pending', 'approved' => 'Approved', 'hidden' => 'Hidden', 'removed' => 'Removed', 'reported' => 'Reported'] as $key => $label)
+                    <button type="button" wire:click="$set('reviewFilter', '{{ $key }}')" class="px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer {{ $reviewFilter === $key ? 'bg-[#16766D] text-white' : 'bg-[#F7F5EF] text-[#123F3B] hover:bg-[#123F3B]/10' }}">
+                        {{ $label }}
+                    </button>
+                @endforeach
+            </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-[#123F3B]/10 shadow-sm overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="border-b border-[#123F3B]/10 bg-[#F7F5EF]/70 text-[11px] font-semibold uppercase tracking-wider text-[#123F3B]/75">
+                        <th class="py-3.5 px-4">Doctor & Patient</th>
+                        <th class="py-3.5 px-4">Rating & Feedback</th>
+                        <th class="py-3.5 px-4">Status</th>
+                        <th class="py-3.5 px-4 text-right">Moderation</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-[#123F3B]/10 text-sm">
+                    @forelse($reviews as $rev)
+                        <tr class="hover:bg-[#F7F5EF]/40">
+                            <td class="py-3.5 px-4 text-xs">
+                                <div class="font-semibold text-[#123F3B]">{{ $rev->doctor?->full_name ?? 'N/A' }}</div>
+                                <div class="text-[#263632]/70">By: {{ $rev->patient?->name ?? 'Patient' }}</div>
+                            </td>
+                            <td class="py-3.5 px-4 text-xs max-w-md">
+                                <div class="font-bold text-[#C5A66A]">{{ $rev->rating }} ★ @if($rev->title)<span class="text-[#123F3B] ml-1">{{ $rev->title }}</span>@endif</div>
+                                <div class="text-[#263632]/80 mt-0.5 line-clamp-2">{{ $rev->comment }}</div>
+                            </td>
+                            <td class="py-3.5 px-4">
+                                <span class="px-2.5 py-1 rounded-full text-xs font-semibold {{ $rev->status === 'approved' ? 'bg-[#16766D]/15 text-[#16766D]' : ($rev->status === 'pending' ? 'bg-amber-100 text-amber-800' : 'bg-red-100 text-red-700') }}">
+                                    {{ ucfirst($rev->status) }}
+                                </span>
+                                @if($rev->open_reports_count > 0)
+                                    <span class="block mt-1 text-[10px] font-semibold text-red-600">{{ $rev->open_reports_count }} open {{ Str::plural('report', $rev->open_reports_count) }}</span>
+                                @endif
+                            </td>
+                            <td class="py-3.5 px-4 text-right">
+                                <div class="inline-flex gap-1.5">
+                                    <button type="button" wire:click="viewReview({{ $rev->id }})" class="px-3 py-1.5 rounded-lg border border-[#123F3B]/20 text-xs font-semibold text-[#123F3B] hover:bg-[#F7F5EF] cursor-pointer">
+                                        Moderate
+                                    </button>
+                                    @if($rev->status !== 'approved')
+                                        <button type="button" wire:click="moderateReview({{ $rev->id }}, 'approved')" class="px-3 py-1.5 rounded-lg bg-[#16766D] text-white text-xs font-semibold hover:bg-[#123F3B] cursor-pointer">
+                                            Approve
+                                        </button>
+                                    @endif
+                                </div>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="4" class="py-10 text-center text-sm text-[#263632]/70">No reviews match your filter.</td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    @else
                                     <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-700">Rejected</span>
                                 @endif
                             </td>
@@ -170,6 +299,69 @@
 
         <div class="mt-4">
             {{ $doctors->links() }}
+        </div>
+    @elseif($activeTab === 'reviews')
+        <div class="bg-white rounded-2xl p-4 border border-[#123F3B]/10 shadow-sm flex flex-col md:flex-row gap-4 justify-between">
+            <input type="text" wire:model.live.debounce.300ms="reviewSearch" placeholder="Search by doctor, patient, or review content..." class="w-full md:w-96 rounded-xl border border-[#123F3B]/20 bg-[#F7F5EF]/50 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#16766D]">
+
+            <div class="flex flex-wrap gap-2">
+                @foreach(['all' => 'All', 'pending' => 'Pending', 'approved' => 'Approved', 'hidden' => 'Hidden', 'removed' => 'Removed', 'reported' => 'Reported'] as $key => $label)
+                    <button type="button" wire:click="$set('reviewFilter', '{{ $key }}')" class="px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer {{ $reviewFilter === $key ? 'bg-[#16766D] text-white' : 'bg-[#F7F5EF] text-[#123F3B] hover:bg-[#123F3B]/10' }}">
+                        {{ $label }}
+                    </button>
+                @endforeach
+            </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-[#123F3B]/10 shadow-sm overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="border-b border-[#123F3B]/10 bg-[#F7F5EF]/70 text-[11px] font-semibold uppercase tracking-wider text-[#123F3B]/75">
+                        <th class="py-3.5 px-4">Doctor & Patient</th>
+                        <th class="py-3.5 px-4">Rating & Feedback</th>
+                        <th class="py-3.5 px-4">Status</th>
+                        <th class="py-3.5 px-4 text-right">Moderation</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-[#123F3B]/10 text-sm">
+                    @forelse($reviews as $rev)
+                        <tr class="hover:bg-[#F7F5EF]/40">
+                            <td class="py-3.5 px-4 text-xs">
+                                <div class="font-semibold text-[#123F3B]">{{ $rev->doctor?->full_name ?? 'N/A' }}</div>
+                                <div class="text-[#263632]/70">By: {{ $rev->patient?->name ?? 'Patient' }}</div>
+                            </td>
+                            <td class="py-3.5 px-4 text-xs max-w-md">
+                                <div class="font-bold text-[#C5A66A]">{{ $rev->rating }} ★ @if($rev->title)<span class="text-[#123F3B] ml-1">{{ $rev->title }}</span>@endif</div>
+                                <div class="text-[#263632]/80 mt-0.5 line-clamp-2">{{ $rev->comment }}</div>
+                            </td>
+                            <td class="py-3.5 px-4">
+                                <span class="px-2.5 py-1 rounded-full text-xs font-semibold {{ $rev->status === 'approved' ? 'bg-[#16766D]/15 text-[#16766D]' : ($rev->status === 'pending' ? 'bg-amber-100 text-amber-800' : 'bg-red-100 text-red-700') }}">
+                                    {{ ucfirst($rev->status) }}
+                                </span>
+                                @if($rev->open_reports_count > 0)
+                                    <span class="block mt-1 text-[10px] font-semibold text-red-600">{{ $rev->open_reports_count }} open {{ Str::plural('report', $rev->open_reports_count) }}</span>
+                                @endif
+                            </td>
+                            <td class="py-3.5 px-4 text-right">
+                                <div class="inline-flex gap-1.5">
+                                    <button type="button" wire:click="viewReview({{ $rev->id }})" class="px-3 py-1.5 rounded-lg border border-[#123F3B]/20 text-xs font-semibold text-[#123F3B] hover:bg-[#F7F5EF] cursor-pointer">
+                                        Moderate
+                                    </button>
+                                    @if($rev->status !== 'approved')
+                                        <button type="button" wire:click="moderateReview({{ $rev->id }}, 'approved')" class="px-3 py-1.5 rounded-lg bg-[#16766D] text-white text-xs font-semibold hover:bg-[#123F3B] cursor-pointer">
+                                            Approve
+                                        </button>
+                                    @endif
+                                </div>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="4" class="py-10 text-center text-sm text-[#263632]/70">No reviews match your filter.</td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
         </div>
     @elseif($activeTab === 'appointments')
         <div class="bg-white rounded-2xl p-4 border border-[#123F3B]/10 shadow-sm flex flex-col md:flex-row gap-4 justify-between">
@@ -230,6 +422,69 @@
                     @empty
                         <tr>
                             <td colspan="5" class="py-10 text-center text-sm text-[#263632]/70">No appointments match your filter.</td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    @elseif($activeTab === 'reviews')
+        <div class="bg-white rounded-2xl p-4 border border-[#123F3B]/10 shadow-sm flex flex-col md:flex-row gap-4 justify-between">
+            <input type="text" wire:model.live.debounce.300ms="reviewSearch" placeholder="Search by doctor, patient, or review content..." class="w-full md:w-96 rounded-xl border border-[#123F3B]/20 bg-[#F7F5EF]/50 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#16766D]">
+
+            <div class="flex flex-wrap gap-2">
+                @foreach(['all' => 'All', 'pending' => 'Pending', 'approved' => 'Approved', 'hidden' => 'Hidden', 'removed' => 'Removed', 'reported' => 'Reported'] as $key => $label)
+                    <button type="button" wire:click="$set('reviewFilter', '{{ $key }}')" class="px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer {{ $reviewFilter === $key ? 'bg-[#16766D] text-white' : 'bg-[#F7F5EF] text-[#123F3B] hover:bg-[#123F3B]/10' }}">
+                        {{ $label }}
+                    </button>
+                @endforeach
+            </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-[#123F3B]/10 shadow-sm overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="border-b border-[#123F3B]/10 bg-[#F7F5EF]/70 text-[11px] font-semibold uppercase tracking-wider text-[#123F3B]/75">
+                        <th class="py-3.5 px-4">Doctor & Patient</th>
+                        <th class="py-3.5 px-4">Rating & Feedback</th>
+                        <th class="py-3.5 px-4">Status</th>
+                        <th class="py-3.5 px-4 text-right">Moderation</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-[#123F3B]/10 text-sm">
+                    @forelse($reviews as $rev)
+                        <tr class="hover:bg-[#F7F5EF]/40">
+                            <td class="py-3.5 px-4 text-xs">
+                                <div class="font-semibold text-[#123F3B]">{{ $rev->doctor?->full_name ?? 'N/A' }}</div>
+                                <div class="text-[#263632]/70">By: {{ $rev->patient?->name ?? 'Patient' }}</div>
+                            </td>
+                            <td class="py-3.5 px-4 text-xs max-w-md">
+                                <div class="font-bold text-[#C5A66A]">{{ $rev->rating }} ★ @if($rev->title)<span class="text-[#123F3B] ml-1">{{ $rev->title }}</span>@endif</div>
+                                <div class="text-[#263632]/80 mt-0.5 line-clamp-2">{{ $rev->comment }}</div>
+                            </td>
+                            <td class="py-3.5 px-4">
+                                <span class="px-2.5 py-1 rounded-full text-xs font-semibold {{ $rev->status === 'approved' ? 'bg-[#16766D]/15 text-[#16766D]' : ($rev->status === 'pending' ? 'bg-amber-100 text-amber-800' : 'bg-red-100 text-red-700') }}">
+                                    {{ ucfirst($rev->status) }}
+                                </span>
+                                @if($rev->open_reports_count > 0)
+                                    <span class="block mt-1 text-[10px] font-semibold text-red-600">{{ $rev->open_reports_count }} open {{ Str::plural('report', $rev->open_reports_count) }}</span>
+                                @endif
+                            </td>
+                            <td class="py-3.5 px-4 text-right">
+                                <div class="inline-flex gap-1.5">
+                                    <button type="button" wire:click="viewReview({{ $rev->id }})" class="px-3 py-1.5 rounded-lg border border-[#123F3B]/20 text-xs font-semibold text-[#123F3B] hover:bg-[#F7F5EF] cursor-pointer">
+                                        Moderate
+                                    </button>
+                                    @if($rev->status !== 'approved')
+                                        <button type="button" wire:click="moderateReview({{ $rev->id }}, 'approved')" class="px-3 py-1.5 rounded-lg bg-[#16766D] text-white text-xs font-semibold hover:bg-[#123F3B] cursor-pointer">
+                                            Approve
+                                        </button>
+                                    @endif
+                                </div>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="4" class="py-10 text-center text-sm text-[#263632]/70">No reviews match your filter.</td>
                         </tr>
                     @endforelse
                 </tbody>
@@ -336,7 +591,70 @@
                                 </div>
                             @endforeach
                         </div>
-                    @else
+                    @elseif($activeTab === 'reviews')
+        <div class="bg-white rounded-2xl p-4 border border-[#123F3B]/10 shadow-sm flex flex-col md:flex-row gap-4 justify-between">
+            <input type="text" wire:model.live.debounce.300ms="reviewSearch" placeholder="Search by doctor, patient, or review content..." class="w-full md:w-96 rounded-xl border border-[#123F3B]/20 bg-[#F7F5EF]/50 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#16766D]">
+
+            <div class="flex flex-wrap gap-2">
+                @foreach(['all' => 'All', 'pending' => 'Pending', 'approved' => 'Approved', 'hidden' => 'Hidden', 'removed' => 'Removed', 'reported' => 'Reported'] as $key => $label)
+                    <button type="button" wire:click="$set('reviewFilter', '{{ $key }}')" class="px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer {{ $reviewFilter === $key ? 'bg-[#16766D] text-white' : 'bg-[#F7F5EF] text-[#123F3B] hover:bg-[#123F3B]/10' }}">
+                        {{ $label }}
+                    </button>
+                @endforeach
+            </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-[#123F3B]/10 shadow-sm overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="border-b border-[#123F3B]/10 bg-[#F7F5EF]/70 text-[11px] font-semibold uppercase tracking-wider text-[#123F3B]/75">
+                        <th class="py-3.5 px-4">Doctor & Patient</th>
+                        <th class="py-3.5 px-4">Rating & Feedback</th>
+                        <th class="py-3.5 px-4">Status</th>
+                        <th class="py-3.5 px-4 text-right">Moderation</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-[#123F3B]/10 text-sm">
+                    @forelse($reviews as $rev)
+                        <tr class="hover:bg-[#F7F5EF]/40">
+                            <td class="py-3.5 px-4 text-xs">
+                                <div class="font-semibold text-[#123F3B]">{{ $rev->doctor?->full_name ?? 'N/A' }}</div>
+                                <div class="text-[#263632]/70">By: {{ $rev->patient?->name ?? 'Patient' }}</div>
+                            </td>
+                            <td class="py-3.5 px-4 text-xs max-w-md">
+                                <div class="font-bold text-[#C5A66A]">{{ $rev->rating }} ★ @if($rev->title)<span class="text-[#123F3B] ml-1">{{ $rev->title }}</span>@endif</div>
+                                <div class="text-[#263632]/80 mt-0.5 line-clamp-2">{{ $rev->comment }}</div>
+                            </td>
+                            <td class="py-3.5 px-4">
+                                <span class="px-2.5 py-1 rounded-full text-xs font-semibold {{ $rev->status === 'approved' ? 'bg-[#16766D]/15 text-[#16766D]' : ($rev->status === 'pending' ? 'bg-amber-100 text-amber-800' : 'bg-red-100 text-red-700') }}">
+                                    {{ ucfirst($rev->status) }}
+                                </span>
+                                @if($rev->open_reports_count > 0)
+                                    <span class="block mt-1 text-[10px] font-semibold text-red-600">{{ $rev->open_reports_count }} open {{ Str::plural('report', $rev->open_reports_count) }}</span>
+                                @endif
+                            </td>
+                            <td class="py-3.5 px-4 text-right">
+                                <div class="inline-flex gap-1.5">
+                                    <button type="button" wire:click="viewReview({{ $rev->id }})" class="px-3 py-1.5 rounded-lg border border-[#123F3B]/20 text-xs font-semibold text-[#123F3B] hover:bg-[#F7F5EF] cursor-pointer">
+                                        Moderate
+                                    </button>
+                                    @if($rev->status !== 'approved')
+                                        <button type="button" wire:click="moderateReview({{ $rev->id }}, 'approved')" class="px-3 py-1.5 rounded-lg bg-[#16766D] text-white text-xs font-semibold hover:bg-[#123F3B] cursor-pointer">
+                                            Approve
+                                        </button>
+                                    @endif
+                                </div>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="4" class="py-10 text-center text-sm text-[#263632]/70">No reviews match your filter.</td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    @else
                         <p class="text-xs text-[#263632]/65">No verification documents uploaded by this doctor yet.</p>
                     @endif
 
@@ -393,6 +711,54 @@
                         <div><dt class="text-xs text-[#263632]/65">Notes</dt><dd>{{ $selectedAppointment->notes }}</dd></div>
                     @endif
                 </dl>
+            </div>
+        </div>
+    @endif
+
+    {{-- Moderate Review Modal --}}
+    @if($selectedReview)
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+            <div class="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-8 shadow-2xl border border-[#123F3B]/15 relative max-h-[90vh] overflow-y-auto">
+                <button type="button" wire:click="closeModal" class="absolute top-4 right-4 p-2 rounded-lg text-[#263632]/60 hover:bg-[#F7F5EF] cursor-pointer">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+                <h2 class="text-xl font-bold text-[#123F3B]">Moderate Review #{{ $selectedReview->id }}</h2>
+                <p class="text-xs text-[#16766D] font-medium mt-0.5">{{ $selectedReview->doctor?->full_name }} &bull; By {{ $selectedReview->patient?->name }}</p>
+
+                <div class="mt-4 p-4 rounded-2xl bg-[#F7F5EF]/70 border border-[#123F3B]/10 space-y-2 text-sm">
+                    <div class="font-bold text-[#C5A66A]">{{ $selectedReview->rating }} ★ @if($selectedReview->title)<span class="text-[#123F3B] ml-1">{{ $selectedReview->title }}</span>@endif</div>
+                    <p class="text-[#263632]">{{ $selectedReview->comment }}</p>
+                    <div class="text-xs text-[#263632]/65">Current Status: <strong>{{ ucfirst($selectedReview->status) }}</strong></div>
+                </div>
+
+                @if($selectedReview->reports->isNotEmpty())
+                    <div class="mt-4 space-y-2">
+                        <h3 class="text-xs font-semibold uppercase tracking-wider text-red-700">Reports ({{ $selectedReview->reports->count() }})</h3>
+                        @foreach($selectedReview->reports as $rep)
+                            <div class="p-3 rounded-xl bg-red-50 border border-red-200 text-xs">
+                                <span class="font-semibold text-red-800">{{ $rep->reporter?->name ?? 'User' }} ({{ ucfirst($rep->status) }}):</span>
+                                <span class="text-red-700 ml-1">{{ $rep->reason }}</span>
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
+
+                <div class="mt-4">
+                    <label class="block text-xs font-semibold text-[#123F3B] mb-1">Moderation Reason (required for Hide / Remove)</label>
+                    <textarea wire:model="moderationReason" rows="2" class="w-full rounded-xl border border-[#123F3B]/20 px-3.5 py-2 text-sm"></textarea>
+                    @error('moderationReason') <span class="text-xs text-red-600 mt-1 block">{{ $message }}</span> @enderror
+                </div>
+
+                <div class="mt-5 flex flex-wrap justify-between gap-2">
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" wire:click="moderateReview({{ $selectedReview->id }}, 'approved')" class="px-4 py-2 rounded-xl bg-[#16766D] text-white text-xs font-semibold hover:bg-[#123F3B] cursor-pointer">Approve</button>
+                        <button type="button" wire:click="moderateReview({{ $selectedReview->id }}, 'hidden')" class="px-4 py-2 rounded-xl bg-amber-600 text-white text-xs font-semibold hover:bg-amber-700 cursor-pointer">Hide</button>
+                        <button type="button" wire:click="moderateReview({{ $selectedReview->id }}, 'removed')" class="px-4 py-2 rounded-xl bg-red-600 text-white text-xs font-semibold hover:bg-red-700 cursor-pointer">Remove</button>
+                    </div>
+                    @if($selectedReview->reports->where('status', 'open')->isNotEmpty())
+                        <button type="button" wire:click="dismissReviewReports({{ $selectedReview->id }})" class="px-3.5 py-2 rounded-xl border border-[#123F3B]/20 text-xs font-semibold cursor-pointer">Dismiss Reports</button>
+                    @endif
+                </div>
             </div>
         </div>
     @endif

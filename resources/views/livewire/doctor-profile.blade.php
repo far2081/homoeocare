@@ -135,6 +135,117 @@
         </div>
     </div>
 
+    {{-- Patient Reviews & Ratings --}}
+    <section class="mt-8 bg-white rounded-3xl shadow-sm border border-[#123F3B]/10 p-6 sm:p-10 space-y-6">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#123F3B]/10 pb-6">
+            <div>
+                <h2 class="text-xl font-bold text-[#123F3B]">Verified Patient Reviews & Ratings</h2>
+                <p class="text-xs text-[#263632]/70 mt-1">Only patients with completed appointments can submit a review. All reviews undergo moderation.</p>
+            </div>
+
+            <div class="flex items-center gap-4 bg-[#F7F5EF] px-5 py-3 rounded-2xl border border-[#123F3B]/10">
+                <div class="text-3xl font-bold text-[#123F3B]">{{ number_format($averageRating, 1) }}</div>
+                <div>
+                    <div class="flex items-center gap-0.5 text-[#C5A66A]">
+                        @for($i = 1; $i <= 5; $i++)
+                            <svg class="w-4 h-4 {{ $i <= round($averageRating) ? 'fill-current' : 'text-stone-300 fill-current' }}" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+                        @endfor
+                    </div>
+                    <p class="text-xs text-[#263632]/75 mt-0.5">{{ $totalReviews }} {{ Str::plural('review', $totalReviews) }}</p>
+                </div>
+            </div>
+        </div>
+
+        @if($reportFlash)
+            <div class="p-3.5 rounded-xl bg-[#16766D]/10 border border-[#16766D]/30 text-xs font-medium text-[#123F3B]">
+                {{ $reportFlash }}
+            </div>
+        @endif
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            {{-- Star Distribution --}}
+            <div class="lg:col-span-4 space-y-2.5">
+                @foreach($ratingDistribution as $star => $dist)
+                    <div class="flex items-center gap-3 text-xs">
+                        <span class="w-10 font-semibold text-[#123F3B]">{{ $star }} ★</span>
+                        <div class="flex-1 h-2.5 rounded-full bg-[#F7F5EF] overflow-hidden">
+                            <div class="h-full bg-[#C5A66A] rounded-full" style="width: {{ $dist['percent'] }}%"></div>
+                        </div>
+                        <span class="w-8 text-right text-[#263632]/70">{{ $dist['count'] }}</span>
+                    </div>
+                @endforeach
+            </div>
+
+            {{-- Approved Reviews List --}}
+            <div class="lg:col-span-8 space-y-4">
+                @forelse($approvedReviews as $review)
+                    <article class="p-5 rounded-2xl bg-[#F7F5EF]/60 border border-[#123F3B]/10 space-y-2">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center gap-2">
+                                <span class="font-bold text-sm text-[#123F3B]">{{ $review->public_author_name }}</span>
+                                @if($review->is_verified_patient)
+                                    <span class="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#16766D]/15 text-[#16766D]">Verified Patient</span>
+                                @endif
+                            </div>
+                            <span class="text-xs text-[#263632]/65">{{ $review->created_at->format('M d, Y') }}</span>
+                        </div>
+
+                        <div class="flex items-center gap-1 text-[#C5A66A]">
+                            @for($i = 1; $i <= 5; $i++)
+                                <svg class="w-3.5 h-3.5 {{ $i <= $review->rating ? 'fill-current' : 'text-stone-300 fill-current' }}" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+                            @endfor
+                        </div>
+
+                        @if($review->title)
+                            <h3 class="text-sm font-bold text-[#123F3B]">{{ $review->title }}</h3>
+                        @endif
+
+                        <p class="text-sm text-[#263632]/85 leading-relaxed">{{ $review->comment }}</p>
+
+                        @auth
+                            <div class="pt-1 flex justify-end">
+                                <button type="button" wire:click="openReportModal({{ $review->id }})" class="text-[11px] font-medium text-[#263632]/60 hover:text-red-600 cursor-pointer">
+                                    Report Review
+                                </button>
+                            </div>
+                        @endauth
+                    </article>
+                @empty
+                    <p class="text-sm text-[#263632]/70">No approved patient reviews yet.</p>
+                @endforelse
+            </div>
+        </div>
+    </section>
+
+    {{-- Report Review Modal --}}
+    @if($reportingReviewId)
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+            <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-[#123F3B]/15 relative">
+                <button type="button" wire:click="closeReportModal" class="absolute top-4 right-4 p-2 rounded-lg text-[#263632]/60 hover:bg-[#F7F5EF] cursor-pointer">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+                <h3 class="text-lg font-bold text-[#123F3B]">Report Review</h3>
+                <p class="text-xs text-[#263632]/70 mt-1">Reports are reviewed by HOMEOCARE administrators.</p>
+
+                @if($reportError)
+                    <div class="mt-3 p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-medium">{{ $reportError }}</div>
+                @endif
+
+                <form wire:submit="submitReport" class="mt-4 space-y-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-[#123F3B] mb-1">Reason for Report *</label>
+                        <textarea wire:model="reportReason" rows="3" placeholder="Explain why this review is inappropriate or suspicious..." class="w-full rounded-xl border border-[#123F3B]/20 px-3.5 py-2 text-sm"></textarea>
+                        @error('reportReason') <span class="text-xs text-red-600 mt-1 block">{{ $message }}</span> @enderror
+                    </div>
+                    <div class="flex justify-end gap-2">
+                        <button type="button" wire:click="closeReportModal" class="px-4 py-2 rounded-xl border border-[#123F3B]/20 text-xs font-semibold cursor-pointer">Cancel</button>
+                        <button type="submit" class="px-4 py-2 rounded-xl bg-red-600 text-white text-xs font-semibold hover:bg-red-700 cursor-pointer">Submit Report</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    @endif
+
     {{-- Appointment Request Modal --}}
     @if($showAppointmentModal)
         <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">

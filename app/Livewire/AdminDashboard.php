@@ -8,7 +8,9 @@ use App\Models\Appointment;
 use App\Models\Clinic;
 use App\Models\ContactMessage;
 use App\Models\Doctor;
+use App\Models\DoctorReview;
 use App\Models\MedicalStore;
+use App\Models\ReviewReport;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Mail;
 use Livewire\Attributes\Layout;
@@ -26,12 +28,16 @@ class AdminDashboard extends Component
     public string $statusFilter = 'all';
     public string $appointmentSearch = '';
     public string $appointmentStatusFilter = 'all';
-    public string $activeTab = 'doctors'; // doctors, appointments, messages
+    public string $reviewSearch = '';
+    public string $reviewFilter = 'all';
+    public string $activeTab = 'doctors'; // doctors, appointments, reviews, messages
 
     public ?int $viewingDoctorId = null;
     public ?int $viewingAppointmentId = null;
+    public ?int $viewingReviewId = null;
     public string $adminNotes = '';
     public string $verificationReason = '';
+    public string $moderationReason = '';
     public string $flashMessage = '';
 
     public function mount(): void
@@ -72,9 +78,63 @@ class AdminDashboard extends Component
     {
         $this->viewingDoctorId = null;
         $this->viewingAppointmentId = null;
+        $this->viewingReviewId = null;
         $this->adminNotes = '';
         $this->verificationReason = '';
-        $this->resetErrorBag('verificationReason');
+        $this->moderationReason = '';
+        $this->resetErrorBag(['verificationReason', 'moderationReason']);
+    }
+
+    public function viewReview(int $id): void
+    {
+        $review = DoctorReview::findOrFail($id);
+        $this->viewingReviewId = $review->id;
+        $this->moderationReason = $review->moderation_reason ?? '';
+        $this->resetErrorBag('moderationReason');
+    }
+
+    public function moderateReview(int $id, string $status): void
+    {
+        if (!Auth::check() || Auth::user()->role !== 'admin') {
+            abort(403);
+        }
+
+        if (!in_array($status, ['approved', 'hidden', 'removed'], true)) {
+            return;
+        }
+
+        if (in_array($status, ['hidden', 'removed'], true)) {
+            $this->validate([
+                'moderationReason' => 'required|string|min:5|max:500',
+            ], [
+                'moderationReason.required' => 'Please provide a moderation reason when hiding or removing a review.',
+            ]);
+        }
+
+        $review = DoctorReview::findOrFail($id);
+        $review->update([
+            'status' => $status,
+            'moderation_reason' => in_array($status, ['hidden', 'removed'], true)
+                ? trim($this->moderationReason)
+                : ($this->moderationReason ? trim($this->moderationReason) : null),
+            'moderated_by' => Auth::id(),
+            'moderated_at' => now(),
+        ]);
+
+        ReviewReport::where('doctor_review_id', $review->id)
+            ->where('status', 'open')
+            ->update(['status' => 'reviewed']);
+
+        $this->flashMessage = "Review #{$review->id} marked as {$status}.";
+    }
+
+    public function dismissReviewReports(int $id): void
+    {
+        ReviewReport::where('doctor_review_id', $id)
+            ->where('status', 'open')
+            ->update(['status' => 'dismissed']);
+
+        $this->flashMessage = "Open reports dismissed for review #{$id}.";
     }
 
     public function viewAppointment(int $id): void
@@ -274,6 +334,31 @@ class AdminDashboard extends Component
             ->map(fn ($r) => $r->doctor_id . '|' . \Carbon\Carbon::parse($r->preferred_date)->toDateString() . '|' . $r->slot_start_time)
             ->all();
 
+        $reviewQuery = DoctorReview::with(['doctor', 'patient'])
+            ->withCount(['reports as open_reports_count' => fn ($q) => $q->where('status', 'open')]);
+
+        if ($this->reviewSearch !== '') {
+            $term = '%' . trim($this->reviewSearch) . '%';
+            $reviewQuery->where(function ($q) use ($term) {
+                $q->where('title', 'like', $term)
+                  ->orWhere('comment', 'like', $term)
+                  ->orWhereHas('doctor', fn ($dq) => $dq->where('full_name', 'like', $term))
+                  ->orWhereHas('patient', fn ($pq) => $pq->where('name', 'like', $term));
+            });
+        }
+
+        match ($this->reviewFilter) {
+            'pending', 'approved', 'hidden', 'removed' => $reviewQuery->where('status', $this->reviewFilter),
+            'reported' => $reviewQuery->whereHas('reports', fn ($rq) => $rq->where('status', 'open')),
+            default => null,
+        };
+
+        $reviews = $reviewQuery->latest()->take(50)->get();
+        $selectedReview = $this->viewingReviewId
+            ? DoctorReview::with(['doctor', 'patient', 'reports.reporter'])->find($this->viewingReviewId)
+            : null;
+        $pendingReviewsCount = DoctorReview::where('status', 'pending')->count();
+
         $messages = ContactMessage::latest()->take(20)->get();
 
         return view('livewire.admin-dashboard', compact(
@@ -281,8 +366,11 @@ class AdminDashboard extends Component
             'doctors',
             'selectedDoctor',
             'selectedAppointment',
+            'selectedReview',
             'appointments',
             'conflictKeys',
+            'reviews',
+            'pendingReviewsCount',
             'messages'
         ));
     }

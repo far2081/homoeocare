@@ -7,6 +7,7 @@ use App\Mail\NchVerificationStatusMail;
 use App\Models\Appointment;
 use App\Models\Doctor;
 use App\Models\DoctorAvailability;
+use App\Models\DoctorReview;
 use App\Models\DoctorUnavailability;
 use App\Models\DoctorVerificationDocument;
 use Carbon\Carbon;
@@ -301,7 +302,7 @@ class DoctorDashboard extends Component
 
     public function updateAppointmentStatus(int $appointmentId, string $status): void
     {
-        if (!in_array($status, ['confirmed', 'cancelled'], true)) {
+        if (!in_array($status, ['confirmed', 'completed', 'cancelled'], true)) {
             return;
         }
 
@@ -313,6 +314,10 @@ class DoctorDashboard extends Component
             return;
         }
 
+        if ($status === 'completed' && $appointment->status !== 'confirmed') {
+            return;
+        }
+
         $updateData = ['status' => $status];
         if ($status === 'cancelled') {
             $updateData['active_slot_key'] = null;
@@ -320,7 +325,7 @@ class DoctorDashboard extends Component
 
         $appointment->update($updateData);
 
-        if (!empty($appointment->patient_email)) {
+        if (in_array($status, ['confirmed', 'cancelled'], true) && !empty($appointment->patient_email)) {
             try {
                 Mail::to($appointment->patient_email)->send(new AppointmentStatusMail($appointment->load('doctor')));
             } catch (\Throwable $e) {
@@ -363,6 +368,21 @@ class DoctorDashboard extends Component
         $availabilities = $this->doctor->availabilities()->orderBy('day_of_week')->orderBy('start_time')->get();
         $unavailabilities = $this->doctor->unavailabilities()->orderBy('unavailable_date')->get();
         $documents = $this->doctor->verificationDocuments()->latest()->get();
+        $approvedReviews = DoctorReview::with('patient')
+            ->where('doctor_id', $this->doctor->id)
+            ->where('status', 'approved')
+            ->latest()
+            ->get();
+        $totalReviews = $approvedReviews->count();
+        $averageRating = $totalReviews > 0 ? round((float) $approvedReviews->avg('rating'), 1) : 0.0;
+        $ratingDistribution = [];
+        for ($star = 5; $star >= 1; $star--) {
+            $cnt = $approvedReviews->where('rating', $star)->count();
+            $ratingDistribution[$star] = [
+                'count' => $cnt,
+                'percent' => $totalReviews > 0 ? (int) round(($cnt / $totalReviews) * 100) : 0,
+            ];
+        }
         $cities = ['Karachi', 'Lahore', 'Islamabad', 'Rawalpindi', 'Faisalabad', 'Multan', 'Peshawar', 'Quetta', 'Sialkot', 'Gujranwala'];
 
         return view('livewire.doctor-dashboard', compact(
@@ -371,6 +391,10 @@ class DoctorDashboard extends Component
             'availabilities',
             'unavailabilities',
             'documents',
+            'approvedReviews',
+            'totalReviews',
+            'averageRating',
+            'ratingDistribution',
             'cities'
         ));
     }

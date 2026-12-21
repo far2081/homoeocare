@@ -105,6 +105,8 @@
                             <td class="py-4 px-4">
                                 @if($appt->status === 'confirmed')
                                     <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-[#16766D]/15 text-[#16766D]">Confirmed</span>
+                                @elseif($appt->status === 'completed')
+                                    <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-[#123F3B]/15 text-[#123F3B]">Completed</span>
                                 @elseif($appt->status === 'cancelled')
                                     <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-700">Cancelled</span>
                                 @else
@@ -116,6 +118,15 @@
                                     <button type="button" wire:click="viewAppointment({{ $appt->id }})" class="px-3 py-1.5 rounded-lg border border-[#123F3B]/20 text-xs font-semibold text-[#123F3B] hover:bg-[#F7F5EF] cursor-pointer">
                                         Details
                                     </button>
+                                    @if($this->canReview($appt))
+                                        <button type="button" wire:click="openReviewModal({{ $appt->id }})" class="px-3 py-1.5 rounded-lg bg-[#C5A66A] text-[#123F3B] text-xs font-semibold hover:bg-[#d3b67c] cursor-pointer">
+                                            Leave Review
+                                        </button>
+                                    @elseif($appt->review)
+                                        <span class="px-2.5 py-1.5 rounded-lg bg-[#F7F5EF] text-[#123F3B] text-[11px] font-semibold">
+                                            Reviewed ({{ ucfirst($appt->review->status) }})
+                                        </span>
+                                    @endif
                                     @if($this->canCancel($appt))
                                         <button type="button" wire:click="cancelAppointment({{ $appt->id }})" class="px-3 py-1.5 rounded-lg bg-red-600 text-white text-xs font-semibold hover:bg-red-700 cursor-pointer">
                                             Cancel
@@ -232,6 +243,51 @@
                         Close
                     </button>
                 </div>
+            </div>
+        </div>
+    @endif
+
+    {{-- Submit Review Modal --}}
+    @if($reviewingAppointmentId)
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+            <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border border-[#123F3B]/15 relative">
+                <button type="button" wire:click="closeModal" class="absolute top-4 right-4 p-2 rounded-lg text-[#263632]/60 hover:bg-[#F7F5EF] cursor-pointer">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+
+                <h2 class="text-xl font-bold text-[#123F3B]">Rate Your Consultation</h2>
+                <p class="text-xs text-[#263632]/70 mt-1">Share genuine feedback from your completed visit. Reviews are moderated before appearing publicly.</p>
+
+                <form wire:submit="submitReview" class="mt-5 space-y-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-[#123F3B] mb-1.5">Star Rating *</label>
+                        <select wire:model="reviewRating" class="w-full rounded-xl border border-[#123F3B]/20 bg-[#F7F5EF]/40 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#16766D]">
+                            <option value="5">5 Stars — Excellent</option>
+                            <option value="4">4 Stars — Very Good</option>
+                            <option value="3">3 Stars — Good</option>
+                            <option value="2">2 Stars — Fair</option>
+                            <option value="1">1 Star — Poor</option>
+                        </select>
+                        @error('reviewRating') <span class="text-xs text-red-600 mt-1 block">{{ $message }}</span> @enderror
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-[#123F3B] mb-1">Short Title (Optional)</label>
+                        <input type="text" wire:model="reviewTitle" placeholder="e.g. Thorough consultation and clear guidance" class="w-full rounded-xl border border-[#123F3B]/20 bg-[#F7F5EF]/40 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#16766D]">
+                        @error('reviewTitle') <span class="text-xs text-red-600 mt-1 block">{{ $message }}</span> @enderror
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-[#123F3B] mb-1">Your Feedback (min 10 characters) *</label>
+                        <textarea wire:model="reviewComment" rows="3" placeholder="Describe your experience with the doctor and clinic..." class="w-full rounded-xl border border-[#123F3B]/20 bg-[#F7F5EF]/40 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#16766D]"></textarea>
+                        @error('reviewComment') <span class="text-xs text-red-600 mt-1 block">{{ $message }}</span> @enderror
+                    </div>
+
+                    <div class="flex justify-end gap-2 pt-2">
+                        <button type="button" wire:click="closeModal" class="px-4 py-2.5 rounded-xl border border-[#123F3B]/20 text-xs font-semibold text-[#123F3B] cursor-pointer">Cancel</button>
+                        <button type="submit" class="px-5 py-2.5 rounded-xl bg-[#123F3B] text-white text-xs font-semibold hover:bg-[#16766D] cursor-pointer">Submit Review</button>
+                    </div>
+                </form>
             </div>
         </div>
     @endif

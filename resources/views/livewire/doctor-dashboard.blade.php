@@ -83,6 +83,9 @@
         <button type="button" wire:click="$set('activeTab', 'verification')" class="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer {{ $activeTab === 'verification' ? 'bg-[#123F3B] text-white' : 'bg-white text-[#123F3B] border border-[#123F3B]/15' }}">
             NCH Verification
         </button>
+        <button type="button" wire:click="$set('activeTab', 'reviews')" class="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer {{ $activeTab === 'reviews' ? 'bg-[#123F3B] text-white' : 'bg-white text-[#123F3B] border border-[#123F3B]/15' }}">
+            Reviews ({{ $totalReviews }})
+        </button>
     </div>
 
     @if($activeTab === 'appointments')
@@ -131,6 +134,8 @@
                             <td class="py-4 px-4">
                                 @if($appt->status === 'confirmed')
                                     <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-[#16766D]/15 text-[#16766D]">Confirmed</span>
+                                @elseif($appt->status === 'completed')
+                                    <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-[#123F3B]/15 text-[#123F3B]">Completed</span>
                                 @elseif($appt->status === 'cancelled')
                                     <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-700">Cancelled</span>
                                 @else
@@ -138,13 +143,18 @@
                                 @endif
                             </td>
                             <td class="py-4 px-4 text-right">
-                                <div class="inline-flex gap-1.5">
-                                    @if($appt->status !== 'confirmed')
+                                <div class="inline-flex flex-wrap justify-end gap-1.5">
+                                    @if($appt->status === 'requested')
                                         <button type="button" wire:click="updateAppointmentStatus({{ $appt->id }}, 'confirmed')" class="px-3 py-1.5 rounded-lg bg-[#16766D] text-white text-xs font-semibold hover:bg-[#123F3B] cursor-pointer">
                                             Confirm
                                         </button>
                                     @endif
-                                    @if($appt->status !== 'cancelled')
+                                    @if($appt->status === 'confirmed')
+                                        <button type="button" wire:click="updateAppointmentStatus({{ $appt->id }}, 'completed')" class="px-3 py-1.5 rounded-lg bg-[#123F3B] text-white text-xs font-semibold hover:bg-[#16766D] cursor-pointer">
+                                            Mark Completed
+                                        </button>
+                                    @endif
+                                    @if(in_array($appt->status, ['requested', 'confirmed'], true))
                                         <button type="button" wire:click="updateAppointmentStatus({{ $appt->id }}, 'cancelled')" class="px-3 py-1.5 rounded-lg bg-red-600 text-white text-xs font-semibold hover:bg-red-700 cursor-pointer">
                                             Cancel
                                         </button>
@@ -358,7 +368,7 @@
                 </div>
             </form>
         </div>
-    @else
+    @elseif($activeTab === 'verification')
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <div class="lg:col-span-5 space-y-5">
                 <div class="bg-white rounded-3xl p-6 border border-[#123F3B]/10 shadow-sm space-y-4">
@@ -458,6 +468,50 @@
                         </div>
                     </form>
                 @endif
+            </div>
+        </div>
+    @else
+        <div class="bg-white rounded-3xl p-6 sm:p-8 border border-[#123F3B]/10 shadow-sm space-y-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#123F3B]/10 pb-5">
+                <div>
+                    <h2 class="text-lg font-bold text-[#123F3B]">Patient Ratings & Approved Reviews</h2>
+                    <p class="text-xs text-[#263632]/70 mt-1">Read-only summary of approved patient feedback. Review moderation is handled by HOMEOCARE administrators.</p>
+                </div>
+                <div class="bg-[#F7F5EF] px-5 py-3 rounded-2xl border border-[#123F3B]/10 text-center">
+                    <div class="text-2xl font-bold text-[#123F3B]">{{ number_format($averageRating, 1) }} / 5.0</div>
+                    <div class="text-xs text-[#16766D] font-semibold">{{ $totalReviews }} approved {{ Str::plural('review', $totalReviews) }}</div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <div class="lg:col-span-4 space-y-2">
+                    @foreach($ratingDistribution as $star => $dist)
+                        <div class="flex items-center gap-3 text-xs">
+                            <span class="w-10 font-semibold text-[#123F3B]">{{ $star }} ★</span>
+                            <div class="flex-1 h-2.5 rounded-full bg-[#F7F5EF] overflow-hidden">
+                                <div class="h-full bg-[#C5A66A] rounded-full" style="width: {{ $dist['percent'] }}%"></div>
+                            </div>
+                            <span class="w-8 text-right text-[#263632]/70">{{ $dist['count'] }}</span>
+                        </div>
+                    @endforeach
+                </div>
+
+                <div class="lg:col-span-8 space-y-4">
+                    @forelse($approvedReviews as $rev)
+                        <div class="p-4 rounded-2xl bg-[#F7F5EF]/60 border border-[#123F3B]/10 space-y-1.5">
+                            <div class="flex items-center justify-between text-xs">
+                                <span class="font-bold text-[#123F3B]">{{ $rev->public_author_name }} &bull; {{ $rev->rating }} ★</span>
+                                <span class="text-[#263632]/65">{{ $rev->created_at->format('M d, Y') }}</span>
+                            </div>
+                            @if($rev->title)
+                                <div class="text-sm font-semibold text-[#123F3B]">{{ $rev->title }}</div>
+                            @endif
+                            <p class="text-sm text-[#263632]/85">{{ $rev->comment }}</p>
+                        </div>
+                    @empty
+                        <p class="text-sm text-[#263632]/70">No approved reviews yet.</p>
+                    @endforelse
+                </div>
             </div>
         </div>
     @endif

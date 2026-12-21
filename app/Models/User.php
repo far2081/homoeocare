@@ -41,4 +41,9 @@ class User extends Authenticatable
     {
         return $this->hasMany(Appointment::class);
     }
+
+    public function reviews(): HasMany
+    {
+        return $this->hasMany(DoctorReview::class);
+    }
 }

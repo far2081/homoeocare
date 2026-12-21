@@ -35,6 +35,10 @@ HOMEOCARE Pakistan is a Pakistan-wide Homeopathic Healthcare Network MVP connect
   - Automatic future time-slot generation using the configured application timezone.
   - Transaction-locked booking (`DB::transaction` + `lockForUpdate()`) backed by a unique `active_slot_key` constraint to prevent concurrent double-booking while releasing cancelled slots.
   - Doctor Portal includes Today, Daily, Weekly, and Upcoming schedule views; Admin Portal includes appointment search, status filters, and conflict detection.
+- **Patient Reviews & Doctor Ratings**
+  - Only authenticated patients with `completed` appointments can submit one review per appointment (enforced by server validation and a unique `appointment_id` database constraint).
+  - Public Doctor Profiles and the Doctor Portal display real average ratings, 1–5 star distributions, and verified-patient approved reviews.
+  - Authenticated users can report suspicious reviews (duplicate-protected); Admin Dashboard provides full review moderation (`Approve`, `Hide`, `Remove` with audit reasons) without auto-deleting records.
 - **Transactional Email Notifications**
   - Synchronous, cPanel-friendly Laravel Mail notifications for new appointment requests (to doctor), appointment confirmation/cancellation (to patient), and application approval/rejection (to doctor).
   - Duplicate-safe and resilient to missing patient email addresses.
