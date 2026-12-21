@@ -65,6 +65,9 @@
         <button type="button" wire:click="$set('activeTab', 'clinical')" class="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer {{ $activeTab === 'clinical' ? 'bg-[#123F3B] text-white' : 'bg-white text-[#123F3B] border border-[#123F3B]/15' }}">
             Consultations & Prescriptions ({{ $myPrescriptions->count() }})
         </button>
+        <button type="button" wire:click="$set('activeTab', 'payments')" class="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer {{ $activeTab === 'payments' ? 'bg-[#123F3B] text-white' : 'bg-white text-[#123F3B] border border-[#123F3B]/15' }}">
+            Payments & Receipts ({{ $myPayments->count() }})
+        </button>
         <button type="button" wire:click="$set('activeTab', 'profile')" class="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer {{ $activeTab === 'profile' ? 'bg-[#123F3B] text-white' : 'bg-white text-[#123F3B] border border-[#123F3B]/15' }}">
             My Profile
         </button>
@@ -222,6 +225,63 @@
                     Save Profile
                 </button>
             </form>
+        </div>
+    @elseif($activeTab === 'payments')
+        <div class="bg-white rounded-3xl border border-[#123F3B]/10 shadow-sm overflow-hidden">
+            <div class="px-6 py-4 border-b border-[#123F3B]/10">
+                <h2 class="text-lg font-bold text-[#123F3B]">My Clinic Payments & Receipts</h2>
+                <p class="text-xs text-[#263632]/70">View your consultation fee receipts and outstanding balances.</p>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="border-b border-[#123F3B]/10 bg-[#F7F5EF]/70 text-[11px] font-semibold uppercase tracking-wider text-[#123F3B]/75">
+                            <th class="py-3 px-4">Receipt & Date</th>
+                            <th class="py-3 px-4">Doctor & Clinic</th>
+                            <th class="py-3 px-4">Fee / Paid / Balance</th>
+                            <th class="py-3 px-4">Method</th>
+                            <th class="py-3 px-4">Status</th>
+                            <th class="py-3 px-4 text-right">Receipt</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-[#123F3B]/10 text-xs">
+                        @forelse($myPayments as $pay)
+                            <tr>
+                                <td class="py-3 px-4">
+                                    <div class="font-mono font-semibold text-[#123F3B]">{{ $pay->receipt_number }}</div>
+                                    <div class="text-[#263632]/70">{{ $pay->payment_date->format('M d, Y') }}</div>
+                                </td>
+                                <td class="py-3 px-4">
+                                    <div class="font-semibold text-[#123F3B]">{{ $pay->doctor?->full_name ?? 'Doctor' }}</div>
+                                    <div class="text-[#263632]/70">{{ $pay->doctor?->clinic_name }}</div>
+                                </td>
+                                <td class="py-3 px-4">
+                                    <div>Total: <strong>PKR {{ number_format($pay->total_fee, 2) }}</strong></div>
+                                    <div class="text-[#16766D]">Paid: PKR {{ number_format($pay->amount_paid, 2) }}</div>
+                                    @if((float) $pay->remaining_balance > 0)
+                                        <div class="text-amber-700 font-semibold">Balance: PKR {{ number_format($pay->remaining_balance, 2) }}</div>
+                                    @endif
+                                </td>
+                                <td class="py-3 px-4">{{ $pay->payment_method }}</td>
+                                <td class="py-3 px-4">
+                                    <span class="px-2.5 py-1 rounded-full font-semibold {{ $pay->status === 'paid' ? 'bg-[#16766D]/15 text-[#16766D]' : ($pay->status === 'refunded' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-800') }}">
+                                        {{ str_replace('_', ' ', ucfirst($pay->status)) }}
+                                    </span>
+                                </td>
+                                <td class="py-3 px-4 text-right">
+                                    <a href="{{ route('clinic.receipts.print', $pay) }}" target="_blank" class="inline-block px-3 py-1.5 rounded-lg bg-[#123F3B] text-white font-semibold hover:bg-[#16766D]">
+                                        Print Receipt
+                                    </a>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="6" class="py-8 text-center text-[#263632]/65">No clinic payment receipts recorded yet.</td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
         </div>
     @else
         <div class="bg-white rounded-3xl p-6 sm:p-8 border border-[#123F3B]/10 shadow-sm max-w-2xl">

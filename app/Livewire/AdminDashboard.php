@@ -6,6 +6,8 @@ use App\Mail\DoctorApplicationStatusMail;
 use App\Mail\NchVerificationStatusMail;
 use App\Models\Appointment;
 use App\Models\Clinic;
+use App\Models\ClinicExpense;
+use App\Models\ClinicPayment;
 use App\Models\Consultation;
 use App\Models\ContactMessage;
 use App\Models\Doctor;
@@ -75,6 +77,10 @@ class AdminDashboard extends Component
 
     // Feature Gating Settings
     public array $gatedFeatures = [];
+
+    // Platform Revenue Date Filters
+    public string $revFromDate = '';
+    public string $revToDate = '';
 
     // Platform & Notification Settings
     public string $platformName = '';
@@ -688,14 +694,26 @@ class AdminDashboard extends Component
 
         app(SubscriptionService::class)->syncExpiredSubscriptions();
 
+        $subPayBase = SubscriptionPayment::query()
+            ->when($this->revFromDate !== '', fn ($q) => $q->whereDate('created_at', '>=', $this->revFromDate))
+            ->when($this->revToDate !== '', fn ($q) => $q->whereDate('created_at', '<=', $this->revToDate));
+
         $revenueStats = [
             'active_subscribers' => DoctorSubscription::where('status', 'active')->where('ends_at', '>', now())->count(),
             'trial_users' => DoctorSubscription::where('status', 'trial')->where('ends_at', '>', now())->count(),
             'expired_subscriptions' => DoctorSubscription::where('status', 'expired')->count(),
-            'pending_payments' => SubscriptionPayment::where('status', 'pending')->count(),
-            'approved_payments' => SubscriptionPayment::where('status', 'approved')->count(),
-            'rejected_payments' => SubscriptionPayment::where('status', 'rejected')->count(),
-            'total_revenue_pkr' => (int) SubscriptionPayment::where('status', 'approved')->sum('amount_pkr'),
+            'pending_payments' => (clone $subPayBase)->where('status', 'pending')->count(),
+            'approved_payments' => (clone $subPayBase)->where('status', 'approved')->count(),
+            'rejected_payments' => (clone $subPayBase)->where('status', 'rejected')->count(),
+            'total_revenue_pkr' => (int) (clone $subPayBase)->where('status', 'approved')->sum('amount_pkr'),
+        ];
+
+        $doctorClinicAggregateStats = [
+            'total_clinic_fees_billed' => round((float) ClinicPayment::where('status', '!=', 'refunded')->sum('total_fee'), 2),
+            'total_clinic_collections' => round((float) ClinicPayment::where('status', '!=', 'refunded')->sum('amount_paid'), 2),
+            'total_clinic_outstanding' => round((float) ClinicPayment::whereIn('status', ['pending', 'partially_paid'])->sum('remaining_balance'), 2),
+            'total_clinic_expenses' => round((float) ClinicExpense::sum('amount'), 2),
+            'active_clinics_recording' => ClinicPayment::distinct('doctor_id')->count('doctor_id'),
         ];
 
         $monthlyRevenue = SubscriptionPayment::where('status', 'approved')
@@ -741,7 +759,8 @@ class AdminDashboard extends Component
             'subscriptionPlans',
             'paymentMethodsList',
             'subscriptionPayments',
-            'messages'
+            'messages',
+            'doctorClinicAggregateStats'
         ));
     }
 }

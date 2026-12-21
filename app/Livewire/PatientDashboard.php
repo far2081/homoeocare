@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Models\Appointment;
+use App\Models\ClinicPayment;
 use App\Models\Consultation;
 use App\Models\DoctorReview;
 use App\Models\Prescription;
@@ -254,13 +255,20 @@ class PatientDashboard extends Component
             ->orderBy('follow_up_date')
             ->get();
 
+        $myPayments = ClinicPayment::with(['doctor', 'appointment'])
+            ->where('patient_user_id', $userId)
+            ->orderByDesc('payment_date')
+            ->orderByDesc('id')
+            ->get();
+
         return view('livewire.patient-dashboard', compact(
             'stats',
             'appointments',
             'selectedAppointment',
             'sharedConsultations',
             'myPrescriptions',
-            'upcomingFollowUps'
+            'upcomingFollowUps',
+            'myPayments'
         ));
     }
 }

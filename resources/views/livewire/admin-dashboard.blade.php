@@ -455,6 +455,28 @@
         </div>
     @elseif($activeTab === 'subscriptions')
         <div class="space-y-8">
+            {{-- A. HOMEOCARE Platform Revenue (Subscriptions Only) --}}
+            <div class="bg-white rounded-2xl p-5 border border-[#16766D]/25 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                    <span class="text-[11px] font-semibold uppercase tracking-widest text-[#16766D]">A. HOMEOCARE Platform Revenue</span>
+                    <h2 class="text-base font-bold text-[#123F3B]">Doctor Subscription Payments & Renewals</h2>
+                    <p class="text-xs text-[#263632]/70">Strictly tracks HOMEOCARE subscription revenue only (separate from doctor clinic earnings).</p>
+                </div>
+                <div class="flex flex-wrap items-end gap-2">
+                    <div>
+                        <label class="block text-[11px] font-semibold text-[#123F3B] mb-1">From</label>
+                        <input type="date" wire:model.live="revFromDate" class="px-3 py-1.5 rounded-xl border border-[#123F3B]/20 text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-[#123F3B] mb-1">To</label>
+                        <input type="date" wire:model.live="revToDate" class="px-3 py-1.5 rounded-xl border border-[#123F3B]/20 text-xs">
+                    </div>
+                    @if($revFromDate || $revToDate)
+                        <button type="button" wire:click="$set('revFromDate', ''); $set('revToDate', '')" class="px-3 py-1.5 rounded-xl bg-[#F7F5EF] text-xs font-semibold text-[#123F3B] cursor-pointer">Clear</button>
+                    @endif
+                </div>
+            </div>
+
             {{-- Revenue KPIs --}}
             <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4">
                 <div class="bg-white rounded-2xl p-4 border border-[#16766D]/25 shadow-sm">
@@ -502,6 +524,37 @@
                     </div>
                 </div>
             @endif
+
+            {{-- B. Doctor Clinic Revenue (Aggregate Only — Separate from Platform Revenue) --}}
+            <div class="bg-white rounded-2xl p-5 border border-[#123F3B]/10 shadow-sm space-y-4">
+                <div>
+                    <span class="text-[11px] font-semibold uppercase tracking-widest text-[#C5A66A]">B. Doctor Clinic Revenue (Aggregate Only)</span>
+                    <h3 class="text-sm font-bold text-[#123F3B]">Platform-Wide Clinic Financial Activity</h3>
+                    <p class="text-xs text-[#263632]/70">Aggregate clinic billing totals across the network. Not counted as HOMEOCARE platform revenue; private patient details are never exposed.</p>
+                </div>
+                <div class="grid grid-cols-2 md:grid-cols-5 gap-3">
+                    <div class="p-3.5 rounded-xl bg-[#F7F5EF]/70 border border-[#123F3B]/10">
+                        <span class="text-[11px] text-[#263632]/65 block">Clinic Fees Billed</span>
+                        <p class="text-sm font-bold text-[#123F3B] mt-1">PKR {{ number_format($doctorClinicAggregateStats['total_clinic_fees_billed'], 0) }}</p>
+                    </div>
+                    <div class="p-3.5 rounded-xl bg-[#F7F5EF]/70 border border-[#123F3B]/10">
+                        <span class="text-[11px] text-[#263632]/65 block">Clinic Collections</span>
+                        <p class="text-sm font-bold text-[#16766D] mt-1">PKR {{ number_format($doctorClinicAggregateStats['total_clinic_collections'], 0) }}</p>
+                    </div>
+                    <div class="p-3.5 rounded-xl bg-[#F7F5EF]/70 border border-[#123F3B]/10">
+                        <span class="text-[11px] text-[#263F32]/65 block">Clinic Outstanding</span>
+                        <p class="text-sm font-bold text-amber-700 mt-1">PKR {{ number_format($doctorClinicAggregateStats['total_clinic_outstanding'], 0) }}</p>
+                    </div>
+                    <div class="p-3.5 rounded-xl bg-[#F7F5EF]/70 border border-[#123F3B]/10">
+                        <span class="text-[11px] text-[#263632]/65 block">Clinic Expenses</span>
+                        <p class="text-sm font-bold text-red-700 mt-1">PKR {{ number_format($doctorClinicAggregateStats['total_clinic_expenses'], 0) }}</p>
+                    </div>
+                    <div class="p-3.5 rounded-xl bg-[#F7F5EF]/70 border border-[#123F3B]/10">
+                        <span class="text-[11px] text-[#263632]/65 block">Clinics Using Finance</span>
+                        <p class="text-sm font-bold text-[#123F3B] mt-1">{{ $doctorClinicAggregateStats['active_clinics_recording'] }}</p>
+                    </div>
+                </div>
+            </div>
 
             {{-- Payment Verification Queue --}}
             <div class="bg-white rounded-2xl border border-[#123F3B]/10 shadow-sm overflow-x-auto">

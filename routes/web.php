@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\PaymentProofController;
 use App\Http\Controllers\PrescriptionPrintController;
+use App\Http\Controllers\ReceiptPrintController;
 use App\Http\Controllers\VerificationDocumentController;
 use App\Livewire\AboutPage;
 use App\Livewire\AdminDashboard;
@@ -37,6 +38,8 @@ Route::get('/payment-proofs/{payment}', [PaymentProofController::class, 'downloa
     ->name('payment.proofs.download');
 Route::get('/prescriptions/{prescription}/print', [PrescriptionPrintController::class, 'show'])
     ->name('prescriptions.print');
+Route::get('/clinic-receipts/{payment}/print', [ReceiptPrintController::class, 'show'])
+    ->name('clinic.receipts.print');
 Route::get('/patient/register', PatientRegister::class)->name('patient.register');
 Route::get('/patient/login', PatientLogin::class)->name('patient.login');
 Route::get('/patient/forgot-password', PatientForgotPassword::class)->name('patient.password.request');

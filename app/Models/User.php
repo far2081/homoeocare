@@ -53,6 +53,11 @@ class User extends Authenticatable
         return $this->hasMany(Prescription::class, 'patient_user_id');
     }
 
+    public function clinicPayments(): HasMany
+    {
+        return $this->hasMany(ClinicPayment::class, 'patient_user_id');
+    }
+
     public function reviews(): HasMany
     {
         return $this->hasMany(DoctorReview::class);

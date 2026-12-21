@@ -56,6 +56,30 @@
         </div>
     </div>
 
+    {{-- Financial Summary Strip --}}
+    <div class="grid grid-cols-2 md:grid-cols-5 gap-3">
+        <div class="bg-white rounded-2xl p-4 border border-[#123F3B]/10 shadow-sm">
+            <span class="text-[11px] font-medium text-[#263632]/65 block">Today's Collections</span>
+            <p class="text-lg font-bold text-[#16766D] mt-1">PKR {{ number_format($financeSummary['today_collections'], 0) }}</p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-[#123F3B]/10 shadow-sm">
+            <span class="text-[11px] font-medium text-[#263632]/65 block">This Month's Collections</span>
+            <p class="text-lg font-bold text-[#123F3B] mt-1">PKR {{ number_format($financeSummary['month_collections'], 0) }}</p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-[#123F3B]/10 shadow-sm">
+            <span class="text-[11px] font-medium text-[#263632]/65 block">Pending Patient Payments</span>
+            <p class="text-lg font-bold text-amber-700 mt-1">PKR {{ number_format($financeSummary['pending_balances'], 0) }}</p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-[#123F3B]/10 shadow-sm">
+            <span class="text-[11px] font-medium text-[#263632]/65 block">Monthly Clinic Expenses</span>
+            <p class="text-lg font-bold text-red-700 mt-1">PKR {{ number_format($financeSummary['month_expenses'], 0) }}</p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-[#123F3B]/10 shadow-sm col-span-2 md:col-span-1">
+            <span class="text-[11px] font-medium text-[#263632]/65 block">Net Clinic Income (Month)</span>
+            <p class="text-lg font-bold {{ $financeSummary['net_month_income'] >= 0 ? 'text-[#16766D]' : 'text-red-700' }} mt-1">PKR {{ number_format($financeSummary['net_month_income'], 0) }}</p>
+        </div>
+    </div>
+
     @if($doctor->application_status !== 'approved')
         <div class="bg-amber-50 border border-amber-200 rounded-2xl p-5 text-xs text-amber-900 space-y-1">
             <div class="font-bold text-sm">Application Status: {{ ucfirst($doctor->application_status) }}</div>
@@ -137,6 +161,9 @@
         </button>
         <button type="button" wire:click="$set('activeTab', 'subscription')" class="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer {{ $activeTab === 'subscription' ? 'bg-[#123F3B] text-white' : 'bg-white text-[#123F3B] border border-[#123F3B]/15' }}">
             Subscription
+        </button>
+        <button type="button" wire:click="$set('activeTab', 'finance')" class="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer {{ $activeTab === 'finance' ? 'bg-[#123F3B] text-white' : 'bg-white text-[#123F3B] border border-[#123F3B]/15' }}">
+            Clinic Finance
         </button>
     </div>
 
@@ -766,7 +793,7 @@
                 </div>
             </div>
         </div>
-    @else
+    @elseif($activeTab === 'subscription')
         {{-- Subscription & Manual Payment Section --}}
         <div class="space-y-6">
             {{-- Current Subscription Summary --}}
@@ -964,6 +991,322 @@
                         @endforelse
                     </tbody>
                 </table>
+            </div>
+        </div>
+    @elseif($activeTab === 'finance')
+        <div class="space-y-6">
+            {{-- Financial Reports --}}
+            <div class="bg-white rounded-3xl p-6 border border-[#123F3B]/10 shadow-sm space-y-4">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-lg font-bold text-[#123F3B]">Clinic Financial Report</h2>
+                        <p class="text-xs text-[#263632]/70">Period: {{ $financeReport['start_date'] }} to {{ $financeReport['end_date'] }} (Booked fees vs. actual received cashflow)</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        @foreach(['daily' => 'Daily', 'weekly' => 'Weekly', 'monthly' => 'Monthly', 'custom' => 'Custom'] as $pKey => $pLabel)
+                            <button type="button" wire:click="$set('reportPeriod', '{{ $pKey }}')" class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer {{ $reportPeriod === $pKey ? 'bg-[#123F3B] text-white' : 'bg-[#F7F5EF] text-[#123F3B]' }}">
+                                {{ $pLabel }}
+                            </button>
+                        @endforeach
+                    </div>
+                </div>
+
+                @if($reportPeriod === 'custom')
+                    <div class="flex flex-wrap items-end gap-3 bg-[#F7F5EF]/60 p-3 rounded-xl">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-[#123F3B] mb-1">From Date</label>
+                            <input type="date" wire:model.live="reportFromDate" class="px-3 py-1.5 rounded-lg border border-[#123F3B]/20 text-xs bg-white">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-[#123F3B] mb-1">To Date</label>
+                            <input type="date" wire:model.live="reportToDate" class="px-3 py-1.5 rounded-lg border border-[#123F3B]/20 text-xs bg-white">
+                        </div>
+                    </div>
+                @endif
+
+                <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+                    <div class="p-3.5 rounded-2xl bg-[#F7F5EF]/70 border border-[#123F3B]/10">
+                        <span class="text-[11px] text-[#263632]/65 block">Booked Fees</span>
+                        <p class="text-sm font-bold text-[#123F3B] mt-1">PKR {{ number_format($financeReport['total_consultation_fees'], 0) }}</p>
+                    </div>
+                    <div class="p-3.5 rounded-2xl bg-[#16766D]/10 border border-[#16766D]/20">
+                        <span class="text-[11px] text-[#16766D] block">Amount Received</span>
+                        <p class="text-sm font-bold text-[#16766D] mt-1">PKR {{ number_format($financeReport['total_amount_received'], 0) }}</p>
+                    </div>
+                    <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200">
+                        <span class="text-[11px] text-amber-800 block">Outstanding</span>
+                        <p class="text-sm font-bold text-amber-800 mt-1">PKR {{ number_format($financeReport['outstanding_balances'], 0) }}</p>
+                    </div>
+                    <div class="p-3.5 rounded-2xl bg-red-50 border border-red-200">
+                        <span class="text-[11px] text-red-700 block">Expenses</span>
+                        <p class="text-sm font-bold text-red-700 mt-1">PKR {{ number_format($financeReport['total_expenses'], 0) }}</p>
+                    </div>
+                    <div class="p-3.5 rounded-2xl bg-[#123F3B] text-white">
+                        <span class="text-[11px] text-white/75 block">Net Clinic Income</span>
+                        <p class="text-sm font-bold mt-1">PKR {{ number_format($financeReport['net_clinic_income'], 0) }}</p>
+                    </div>
+                    <div class="p-3.5 rounded-2xl bg-[#F7F5EF]/70 border border-[#123F3B]/10">
+                        <span class="text-[11px] text-[#263632]/65 block">Paid Consults</span>
+                        <p class="text-sm font-bold text-[#123F3B] mt-1">{{ $financeReport['paid_consultations_count'] }}</p>
+                    </div>
+                    <div class="p-3.5 rounded-2xl bg-[#F7F5EF]/70 border border-[#123F3B]/10">
+                        <span class="text-[11px] text-[#263632]/65 block">Pending Payments</span>
+                        <p class="text-sm font-bold text-amber-700 mt-1">{{ $financeReport['pending_payments_count'] }}</p>
+                    </div>
+                </div>
+            </div>
+
+            {{-- Record Payment & Record Expense Forms --}}
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <form wire:submit="recordClinicPayment" class="bg-white rounded-3xl p-6 border border-[#123F3B]/10 shadow-sm space-y-4">
+                    <h3 class="text-base font-bold text-[#123F3B]">Record Patient Consultation Payment</h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-semibold text-[#123F3B] mb-1">Link Appointment (Optional)</label>
+                            <select wire:model.live="payAppointmentId" class="w-full px-3 py-2 rounded-xl border border-[#123F3B]/20 text-xs bg-white">
+                                <option value="">— Walk-in / Manual Patient Entry —</option>
+                                @foreach($doctorAppointmentsForBilling as $apptOption)
+                                    <option value="{{ $apptOption->id }}">
+                                        {{ $apptOption->patient_name }} &bull; {{ $apptOption->preferred_date->format('M d, Y') }} ({{ ucfirst($apptOption->status) }})
+                                    </option>
+                                @endforeach
+                            </select>
+                            @error('payAppointmentId') <span class="text-xs text-red-600">{{ $message }}</span> @enderror
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-semibold text-[#123F3B] mb-1">Patient Name</label>
+                            <input type="text" wire:model="payPatientName" placeholder="Patient full name" class="w-full px-3 py-2 rounded-xl border border-[#123F3B]/20 text-xs">
+                            @error('payPatientName') <span class="text-xs text-red-600">{{ $message }}</span> @enderror
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-[#123F3B] mb-1">Total Consultation Fee (PKR)</label>
+                            <input type="number" step="0.01" min="1" wire:model="payTotalFee" class="w-full px-3 py-2 rounded-xl border border-[#123F3B]/20 text-xs">
+                            @error('payTotalFee') <span class="text-xs text-red-600">{{ $message }}</span> @enderror
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-[#123F3B] mb-1">Amount Paid Now (PKR)</label>
+                            <input type="number" step="0.01" min="0" wire:model="payAmountPaid" class="w-full px-3 py-2 rounded-xl border border-[#123F3B]/20 text-xs">
+                            @error('payAmountPaid') <span class="text-xs text-red-600">{{ $message }}</span> @enderror
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-[#123F3B] mb-1">Payment Method</label>
+                            <select wire:model="payMethod" class="w-full px-3 py-2 rounded-xl border border-[#123F3B]/20 text-xs bg-white">
+                                @foreach(\App\Models\ClinicPayment::METHODS as $method)
+                                    <option value="{{ $method }}">{{ $method }}</option>
+                                @endforeach
+                            </select>
+                            @error('payMethod') <span class="text-xs text-red-600">{{ $message }}</span> @enderror
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-[#123F3B] mb-1">Payment Date</label>
+                            <input type="date" wire:model="payDate" class="w-full px-3 py-2 rounded-xl border border-[#123F3B]/20 text-xs">
+                            @error('payDate') <span class="text-xs text-red-600">{{ $message }}</span> @enderror
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-[#123F3B] mb-1">Transaction Reference (Optional)</label>
+                            <input type="text" wire:model="payTransactionRef" placeholder="e.g. TXN-98421" class="w-full px-3 py-2 rounded-xl border border-[#123F3B]/20 text-xs">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-[#123F3B] mb-1">Notes (Optional)</label>
+                            <input type="text" wire:model="payNotes" placeholder="Billing notes" class="w-full px-3 py-2 rounded-xl border border-[#123F3B]/20 text-xs">
+                        </div>
+                    </div>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-[#16766D] text-white text-xs font-semibold hover:bg-[#123F3B] cursor-pointer">
+                        Record Payment & Generate Receipt
+                    </button>
+                </form>
+
+                <form wire:submit="saveClinicExpense" class="bg-white rounded-3xl p-6 border border-[#123F3B]/10 shadow-sm space-y-4">
+                    <h3 class="text-base font-bold text-[#123F3B]">Record Clinic Expense</h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-semibold text-[#123F3B] mb-1">Expense Title</label>
+                            <input type="text" wire:model="expenseTitle" placeholder="e.g. Monthly Clinic Rent" class="w-full px-3 py-2 rounded-xl border border-[#123F3B]/20 text-xs">
+                            @error('expenseTitle') <span class="text-xs text-red-600">{{ $message }}</span> @enderror
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-[#123F3B] mb-1">Category</label>
+                            <select wire:model="expenseCategory" class="w-full px-3 py-2 rounded-xl border border-[#123F3B]/20 text-xs bg-white">
+                                @foreach(\App\Models\ClinicExpense::CATEGORIES as $cat)
+                                    <option value="{{ $cat }}">{{ $cat }}</option>
+                                @endforeach
+                            </select>
+                            @error('expenseCategory') <span class="text-xs text-red-600">{{ $message }}</span> @enderror
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-[#123F3B] mb-1">Amount (PKR)</label>
+                            <input type="number" step="0.01" min="1" wire:model="expenseAmount" class="w-full px-3 py-2 rounded-xl border border-[#123F3B]/20 text-xs">
+                            @error('expenseAmount') <span class="text-xs text-red-600">{{ $message }}</span> @enderror
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-[#123F3B] mb-1">Expense Date</label>
+                            <input type="date" wire:model="expenseDate" class="w-full px-3 py-2 rounded-xl border border-[#123F3B]/20 text-xs">
+                            @error('expenseDate') <span class="text-xs text-red-600">{{ $message }}</span> @enderror
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-[#123F3B] mb-1">Payment Method</label>
+                            <select wire:model="expenseMethod" class="w-full px-3 py-2 rounded-xl border border-[#123F3B]/20 text-xs bg-white">
+                                @foreach(\App\Models\ClinicExpense::METHODS as $method)
+                                    <option value="{{ $method }}">{{ $method }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-semibold text-[#123F3B] mb-1">Description (Optional)</label>
+                            <input type="text" wire:model="expenseDescription" placeholder="Supplier or details" class="w-full px-3 py-2 rounded-xl border border-[#123F3B]/20 text-xs">
+                        </div>
+                    </div>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-[#123F3B] text-white text-xs font-semibold hover:bg-[#16766D] cursor-pointer">
+                        Save Clinic Expense
+                    </button>
+                </form>
+            </div>
+
+            {{-- Installment Update Inline Panel --}}
+            @if($installmentPaymentId)
+                <div class="bg-[#F7F5EF] border border-[#C5A66A] rounded-2xl p-4 flex flex-col sm:flex-row sm:items-end gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-[#123F3B] mb-1">Additional Payment (PKR)</label>
+                        <input type="number" step="0.01" min="1" wire:model="installmentAmount" class="px-3 py-2 rounded-xl border border-[#123F3B]/20 text-xs bg-white">
+                        @error('installmentAmount') <span class="block text-xs text-red-600 mt-1">{{ $message }}</span> @enderror
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-[#123F3B] mb-1">Method</label>
+                        <select wire:model="installmentMethod" class="px-3 py-2 rounded-xl border border-[#123F3B]/20 text-xs bg-white">
+                            @foreach(\App\Models\ClinicPayment::METHODS as $method)
+                                <option value="{{ $method }}">{{ $method }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="flex gap-2">
+                        <button type="button" wire:click="addPaymentInstallment" class="px-4 py-2 rounded-xl bg-[#16766D] text-white text-xs font-semibold cursor-pointer">Update Balance</button>
+                        <button type="button" wire:click="$set('installmentPaymentId', null)" class="px-4 py-2 rounded-xl bg-white border border-[#123F3B]/20 text-xs font-semibold cursor-pointer">Cancel</button>
+                    </div>
+                </div>
+            @endif
+
+            {{-- Patient Payment Transactions Table --}}
+            <div class="bg-white rounded-3xl border border-[#123F3B]/10 shadow-sm overflow-hidden">
+                <div class="px-6 py-4 border-b border-[#123F3B]/10 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                    <h3 class="text-base font-bold text-[#123F3B]">Patient Payment Tracking</h3>
+                    <div class="flex flex-wrap gap-2">
+                        <input type="text" wire:model.live.debounce.300ms="financeSearch" placeholder="Search patient / receipt..." class="px-3 py-1.5 rounded-xl border border-[#123F3B]/20 text-xs">
+                        <select wire:model.live="financeStatusFilter" class="px-3 py-1.5 rounded-xl border border-[#123F3B]/20 text-xs bg-white">
+                            <option value="">All Statuses</option>
+                            <option value="pending">Pending</option>
+                            <option value="partially_paid">Partially Paid</option>
+                            <option value="paid">Paid</option>
+                            <option value="refunded">Refunded</option>
+                        </select>
+                        <select wire:model.live="financeMethodFilter" class="px-3 py-1.5 rounded-xl border border-[#123F3B]/20 text-xs bg-white">
+                            <option value="">All Methods</option>
+                            @foreach(\App\Models\ClinicPayment::METHODS as $method)
+                                <option value="{{ $method }}">{{ $method }}</option>
+                            @endforeach
+                        </select>
+                        <input type="date" wire:model.live="financeDateFilter" class="px-3 py-1.5 rounded-xl border border-[#123F3B]/20 text-xs">
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-[#123F3B]/10 bg-[#F7F5EF]/70 text-[11px] font-semibold uppercase tracking-wider text-[#123F3B]/75">
+                                <th class="py-3 px-4">Receipt & Date</th>
+                                <th class="py-3 px-4">Patient</th>
+                                <th class="py-3 px-4">Fee / Paid / Balance</th>
+                                <th class="py-3 px-4">Method</th>
+                                <th class="py-3 px-4">Status</th>
+                                <th class="py-3 px-4 text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-[#123F3B]/10 text-xs">
+                            @forelse($clinicPayments as $pay)
+                                <tr>
+                                    <td class="py-3 px-4">
+                                        <div class="font-mono font-semibold text-[#123F3B]">{{ $pay->receipt_number }}</div>
+                                        <div class="text-[#263632]/70">{{ $pay->payment_date->format('M d, Y') }}</div>
+                                    </td>
+                                    <td class="py-3 px-4 font-semibold text-[#123F3B]">{{ $pay->patient_name }}</td>
+                                    <td class="py-3 px-4">
+                                        <div>Fee: <strong>PKR {{ number_format($pay->total_fee, 2) }}</strong></div>
+                                        <div class="text-[#16766D]">Paid: PKR {{ number_format($pay->amount_paid, 2) }}</div>
+                                        @if((float) $pay->remaining_balance > 0)
+                                            <div class="text-amber-700 font-semibold">Due: PKR {{ number_format($pay->remaining_balance, 2) }}</div>
+                                        @endif
+                                    </td>
+                                    <td class="py-3 px-4">
+                                        <div>{{ $pay->payment_method }}</div>
+                                        @if($pay->transaction_reference)
+                                            <div class="font-mono text-[11px] text-[#263632]/70">{{ $pay->transaction_reference }}</div>
+                                        @endif
+                                    </td>
+                                    <td class="py-3 px-4">
+                                        <span class="px-2.5 py-1 rounded-full font-semibold {{ $pay->status === 'paid' ? 'bg-[#16766D]/15 text-[#16766D]' : ($pay->status === 'refunded' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-800') }}">
+                                            {{ str_replace('_', ' ', ucfirst($pay->status)) }}
+                                        </span>
+                                    </td>
+                                    <td class="py-3 px-4 text-right whitespace-nowrap space-x-1">
+                                        <a href="{{ route('clinic.receipts.print', $pay) }}" target="_blank" class="inline-block px-2.5 py-1 rounded-lg bg-[#F7F5EF] text-[#123F3B] font-semibold hover:bg-[#123F3B] hover:text-white">Print Receipt</a>
+                                        @if(in_array($pay->status, ['pending', 'partially_paid']))
+                                            <button type="button" wire:click="openInstallmentForm({{ $pay->id }})" class="px-2.5 py-1 rounded-lg bg-[#16766D] text-white font-semibold cursor-pointer">Add Payment</button>
+                                        @endif
+                                        @if($pay->status !== 'refunded')
+                                            <button type="button" wire:click="refundClinicPayment({{ $pay->id }})" class="px-2.5 py-1 rounded-lg bg-red-50 text-red-700 font-semibold cursor-pointer">Refund</button>
+                                        @endif
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="6" class="py-8 text-center text-[#263632]/65">No clinic payment records match the current filters.</td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            {{-- Clinic Expenses Table --}}
+            <div class="bg-white rounded-3xl border border-[#123F3B]/10 shadow-sm overflow-hidden">
+                <div class="px-6 py-4 border-b border-[#123F3B]/10">
+                    <h3 class="text-base font-bold text-[#123F3B]">Recorded Clinic Expenses</h3>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-[#123F3B]/10 bg-[#F7F5EF]/70 text-[11px] font-semibold uppercase tracking-wider text-[#123F3B]/75">
+                                <th class="py-3 px-4">Date</th>
+                                <th class="py-3 px-4">Title & Description</th>
+                                <th class="py-3 px-4">Category</th>
+                                <th class="py-3 px-4">Method</th>
+                                <th class="py-3 px-4">Amount</th>
+                                <th class="py-3 px-4 text-right">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-[#123F3B]/10 text-xs">
+                            @forelse($clinicExpenses as $exp)
+                                <tr>
+                                    <td class="py-3 px-4 text-[#263632]/75">{{ $exp->expense_date->format('M d, Y') }}</td>
+                                    <td class="py-3 px-4">
+                                        <div class="font-semibold text-[#123F3B]">{{ $exp->title }}</div>
+                                        @if($exp->description)
+                                            <div class="text-[#263632]/70">{{ $exp->description }}</div>
+                                        @endif
+                                    </td>
+                                    <td class="py-3 px-4">{{ $exp->category }}</td>
+                                    <td class="py-3 px-4">{{ $exp->payment_method }}</td>
+                                    <td class="py-3 px-4 font-bold text-red-700">PKR {{ number_format($exp->amount, 2) }}</td>
+                                    <td class="py-3 px-4 text-right">
+                                        <button type="button" wire:click="deleteClinicExpense({{ $exp->id }})" class="px-2.5 py-1 rounded-lg bg-red-50 text-red-700 font-semibold cursor-pointer">Delete</button>
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="6" class="py-8 text-center text-[#263632]/65">No clinic expenses recorded yet.</td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
             </div>
         </div>
     @endif

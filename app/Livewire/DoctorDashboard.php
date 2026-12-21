@@ -6,6 +6,9 @@ use App\Mail\AppointmentStatusMail;
 use App\Mail\ClinicalUpdateMail;
 use App\Mail\NchVerificationStatusMail;
 use App\Models\Appointment;
+use App\Models\ClinicExpense;
+use App\Models\ClinicFinanceAuditLog;
+use App\Models\ClinicPayment;
 use App\Models\ClinicalAuditLog;
 use App\Models\Consultation;
 use App\Models\Doctor;
@@ -108,6 +111,41 @@ class DoctorDashboard extends Component
     // Follow-up booking slot
     public string $followUpSlotStart = '';
 
+    // Clinic Finance — Payment Tracking
+    public ?int $payAppointmentId = null;
+    public ?int $payPatientUserId = null;
+    public string $payPatientName = '';
+    public string $payTotalFee = '';
+    public string $payAmountPaid = '';
+    public string $payMethod = 'Cash';
+    public string $payTransactionRef = '';
+    public string $payDate = '';
+    public string $payNotes = '';
+
+    // Clinic Finance — Installment update
+    public ?int $installmentPaymentId = null;
+    public string $installmentAmount = '';
+    public string $installmentMethod = 'Cash';
+
+    // Clinic Finance — Filters
+    public string $financeSearch = '';
+    public string $financeStatusFilter = '';
+    public string $financeMethodFilter = '';
+    public string $financeDateFilter = '';
+
+    // Clinic Finance — Expenses
+    public string $expenseTitle = '';
+    public string $expenseCategory = 'Clinic Rent';
+    public string $expenseAmount = '';
+    public string $expenseDate = '';
+    public string $expenseMethod = 'Cash';
+    public string $expenseDescription = '';
+
+    // Clinic Finance — Reports
+    public string $reportPeriod = 'monthly';
+    public string $reportFromDate = '';
+    public string $reportToDate = '';
+
     public function mount(): void
     {
         $user = Auth::user();
@@ -118,9 +156,17 @@ class DoctorDashboard extends Component
         }
 
         $this->doctor = $doctor;
-        $this->scheduleDate = now(config('app.timezone', 'UTC'))->format('Y-m-d');
-        $this->unavailable_date = now(config('app.timezone', 'UTC'))->addDay()->format('Y-m-d');
-        $this->consultDate = now(config('app.timezone', 'UTC'))->format('Y-m-d');
+        $tz = config('app.timezone', 'UTC');
+        $this->scheduleDate = now($tz)->format('Y-m-d');
+        $this->unavailable_date = now($tz)->addDay()->format('Y-m-d');
+        $this->consultDate = now($tz)->format('Y-m-d');
+        $this->payDate = now($tz)->format('Y-m-d');
+        $this->expenseDate = now($tz)->format('Y-m-d');
+        $this->reportFromDate = now($tz)->startOfMonth()->format('Y-m-d');
+        $this->reportToDate = now($tz)->format('Y-m-d');
+        if ($this->doctor->consultation_fee !== null) {
+            $this->payTotalFee = (string) $this->doctor->consultation_fee;
+        }
         $this->fillProfileFields();
     }
 
@@ -785,6 +831,281 @@ class DoctorDashboard extends Component
         $this->flashMessage = 'Prescription saved and linked to patient record.';
     }
 
+    public function updatedPayAppointmentId($value): void
+    {
+        if ($value) {
+            $this->prefillPaymentFromAppointment((int) $value);
+        }
+    }
+
+    public function prefillPaymentFromAppointment(int $appointmentId): void
+    {
+        $appointment = Appointment::where('id', $appointmentId)
+            ->where('doctor_id', $this->doctor->id)
+            ->first();
+
+        if (!$appointment) {
+            return;
+        }
+
+        $this->payAppointmentId = $appointment->id;
+        $this->payPatientUserId = $appointment->user_id;
+        $this->payPatientName = $appointment->patient_name;
+        if ($this->payTotalFee === '' && $this->doctor->consultation_fee !== null) {
+            $this->payTotalFee = (string) $this->doctor->consultation_fee;
+        }
+    }
+
+    public function recordClinicPayment(): void
+    {
+        $this->errorMessage = '';
+
+        $validated = $this->validate([
+            'payAppointmentId' => 'nullable|integer',
+            'payPatientName' => 'required_without:payAppointmentId|string|max:150',
+            'payTotalFee' => 'required|numeric|min:1|max:999999',
+            'payAmountPaid' => 'required|numeric|min:0|max:999999',
+            'payMethod' => 'required|in:' . implode(',', ClinicPayment::METHODS),
+            'payTransactionRef' => 'nullable|string|max:120',
+            'payDate' => 'required|date',
+            'payNotes' => 'nullable|string|max:500',
+        ]);
+
+        $totalFee = round((float) $validated['payTotalFee'], 2);
+        $amountPaid = round((float) $validated['payAmountPaid'], 2);
+
+        if ($amountPaid > $totalFee) {
+            $this->addError('payAmountPaid', 'Amount paid cannot exceed the total consultation fee.');
+            return;
+        }
+
+        $appointment = null;
+        if (!empty($validated['payAppointmentId'])) {
+            $appointment = Appointment::where('id', (int) $validated['payAppointmentId'])
+                ->where('doctor_id', $this->doctor->id)
+                ->first();
+            if (!$appointment) {
+                $this->addError('payAppointmentId', 'Selected appointment does not belong to your clinic.');
+                return;
+            }
+        }
+
+        $patientUserId = $appointment?->user_id ?? $this->payPatientUserId;
+        $patientName = $appointment?->patient_name ?: trim($validated['payPatientName']);
+        if ($patientName === '') {
+            $this->addError('payPatientName', 'Patient name is required.');
+            return;
+        }
+
+        $remainingBalance = round(max(0, $totalFee - $amountPaid), 2);
+        $status = ClinicPayment::resolveStatus($totalFee, $amountPaid);
+
+        $payment = \Illuminate\Support\Facades\DB::transaction(function () use (
+            $appointment,
+            $patientUserId,
+            $patientName,
+            $totalFee,
+            $amountPaid,
+            $remainingBalance,
+            $status,
+            $validated
+        ) {
+            $payment = ClinicPayment::create([
+                'doctor_id' => $this->doctor->id,
+                'patient_user_id' => $patientUserId,
+                'appointment_id' => $appointment?->id,
+                'patient_name' => $patientName,
+                'receipt_number' => ClinicPayment::generateReceiptNumber(),
+                'total_fee' => $totalFee,
+                'amount_paid' => $amountPaid,
+                'remaining_balance' => $remainingBalance,
+                'status' => $status,
+                'payment_method' => $validated['payMethod'],
+                'transaction_reference' => $validated['payTransactionRef'] ?: null,
+                'payment_date' => $validated['payDate'],
+                'notes' => $validated['payNotes'] ?: null,
+            ]);
+
+            ClinicFinanceAuditLog::create([
+                'doctor_id' => $this->doctor->id,
+                'actor_user_id' => Auth::id(),
+                'record_type' => 'clinic_payment',
+                'record_id' => $payment->id,
+                'action' => 'created',
+                'summary' => "Receipt {$payment->receipt_number}: Fee PKR {$totalFee}, Paid PKR {$amountPaid}, Status {$status}",
+            ]);
+
+            return $payment;
+        });
+
+        $this->reset(['payAppointmentId', 'payPatientUserId', 'payPatientName', 'payAmountPaid', 'payTransactionRef', 'payNotes']);
+        $this->payMethod = 'Cash';
+        $this->payDate = now(config('app.timezone', 'UTC'))->format('Y-m-d');
+        $this->flashMessage = "Payment recorded (Receipt {$payment->receipt_number}).";
+    }
+
+    public function openInstallmentForm(int $paymentId): void
+    {
+        $payment = ClinicPayment::where('id', $paymentId)
+            ->where('doctor_id', $this->doctor->id)
+            ->firstOrFail();
+
+        $this->installmentPaymentId = $payment->id;
+        $this->installmentAmount = (string) $payment->remaining_balance;
+        $this->installmentMethod = $payment->payment_method;
+    }
+
+    public function addPaymentInstallment(?int $paymentId = null, ?float $amount = null, ?string $method = null): void
+    {
+        $this->errorMessage = '';
+        $targetId = $paymentId ?? $this->installmentPaymentId;
+        $rawAmount = $amount ?? $this->installmentAmount;
+        $rawMethod = $method ?? $this->installmentMethod;
+
+        if (!$targetId) {
+            return;
+        }
+
+        $payment = ClinicPayment::where('id', $targetId)
+            ->where('doctor_id', $this->doctor->id)
+            ->firstOrFail();
+
+        if ($payment->status === 'refunded') {
+            $this->errorMessage = 'Cannot add payment to a refunded record.';
+            return;
+        }
+
+        $addAmount = round((float) $rawAmount, 2);
+        if ($addAmount <= 0) {
+            $this->addError('installmentAmount', 'Additional payment must be greater than zero.');
+            return;
+        }
+
+        if ($addAmount > (float) $payment->remaining_balance) {
+            $this->addError('installmentAmount', 'Payment exceeds remaining balance of PKR ' . number_format((float) $payment->remaining_balance, 2) . '.');
+            return;
+        }
+
+        if (!in_array($rawMethod, ClinicPayment::METHODS, true)) {
+            $rawMethod = $payment->payment_method;
+        }
+
+        \Illuminate\Support\Facades\DB::transaction(function () use ($payment, $addAmount, $rawMethod) {
+            $locked = ClinicPayment::where('id', $payment->id)->lockForUpdate()->firstOrFail();
+            $newPaid = round((float) $locked->amount_paid + $addAmount, 2);
+            $newRemaining = round(max(0, (float) $locked->total_fee - $newPaid), 2);
+            $newStatus = ClinicPayment::resolveStatus((float) $locked->total_fee, $newPaid);
+
+            $locked->update([
+                'amount_paid' => $newPaid,
+                'remaining_balance' => $newRemaining,
+                'status' => $newStatus,
+                'payment_method' => $rawMethod,
+            ]);
+
+            ClinicFinanceAuditLog::create([
+                'doctor_id' => $this->doctor->id,
+                'actor_user_id' => Auth::id(),
+                'record_type' => 'clinic_payment',
+                'record_id' => $locked->id,
+                'action' => 'installment_added',
+                'summary' => "Added PKR {$addAmount} via {$rawMethod}. Paid: PKR {$newPaid}, Remaining: PKR {$newRemaining}, Status: {$newStatus}",
+            ]);
+        });
+
+        $this->reset(['installmentPaymentId', 'installmentAmount']);
+        $this->flashMessage = 'Payment balance updated.';
+    }
+
+    public function refundClinicPayment(int $paymentId): void
+    {
+        $payment = ClinicPayment::where('id', $paymentId)
+            ->where('doctor_id', $this->doctor->id)
+            ->firstOrFail();
+
+        if ($payment->status === 'refunded') {
+            return;
+        }
+
+        \Illuminate\Support\Facades\DB::transaction(function () use ($payment) {
+            $locked = ClinicPayment::where('id', $payment->id)->lockForUpdate()->firstOrFail();
+            $locked->update(['status' => 'refunded']);
+
+            ClinicFinanceAuditLog::create([
+                'doctor_id' => $this->doctor->id,
+                'actor_user_id' => Auth::id(),
+                'record_type' => 'clinic_payment',
+                'record_id' => $locked->id,
+                'action' => 'refunded',
+                'summary' => "Receipt {$locked->receipt_number} marked refunded (previously paid PKR {$locked->amount_paid}).",
+            ]);
+        });
+
+        $this->flashMessage = "Receipt {$payment->receipt_number} marked as refunded.";
+    }
+
+    public function saveClinicExpense(): void
+    {
+        $this->errorMessage = '';
+
+        $validated = $this->validate([
+            'expenseTitle' => 'required|string|min:2|max:160',
+            'expenseCategory' => 'required|in:' . implode(',', ClinicExpense::CATEGORIES),
+            'expenseAmount' => 'required|numeric|min:1|max:9999999',
+            'expenseDate' => 'required|date',
+            'expenseMethod' => 'required|in:' . implode(',', ClinicExpense::METHODS),
+            'expenseDescription' => 'nullable|string|max:500',
+        ]);
+
+        \Illuminate\Support\Facades\DB::transaction(function () use ($validated) {
+            $expense = ClinicExpense::create([
+                'doctor_id' => $this->doctor->id,
+                'title' => trim($validated['expenseTitle']),
+                'category' => $validated['expenseCategory'],
+                'amount' => round((float) $validated['expenseAmount'], 2),
+                'expense_date' => $validated['expenseDate'],
+                'payment_method' => $validated['expenseMethod'],
+                'description' => $validated['expenseDescription'] ?: null,
+            ]);
+
+            ClinicFinanceAuditLog::create([
+                'doctor_id' => $this->doctor->id,
+                'actor_user_id' => Auth::id(),
+                'record_type' => 'clinic_expense',
+                'record_id' => $expense->id,
+                'action' => 'created',
+                'summary' => "{$expense->category}: {$expense->title} (PKR {$expense->amount})",
+            ]);
+        });
+
+        $this->reset(['expenseTitle', 'expenseAmount', 'expenseDescription']);
+        $this->expenseCategory = 'Clinic Rent';
+        $this->expenseMethod = 'Cash';
+        $this->expenseDate = now(config('app.timezone', 'UTC'))->format('Y-m-d');
+        $this->flashMessage = 'Clinic expense recorded.';
+    }
+
+    public function deleteClinicExpense(int $expenseId): void
+    {
+        $expense = ClinicExpense::where('id', $expenseId)
+            ->where('doctor_id', $this->doctor->id)
+            ->firstOrFail();
+
+        \Illuminate\Support\Facades\DB::transaction(function () use ($expense) {
+            ClinicFinanceAuditLog::create([
+                'doctor_id' => $this->doctor->id,
+                'actor_user_id' => Auth::id(),
+                'record_type' => 'clinic_expense',
+                'record_id' => $expense->id,
+                'action' => 'deleted',
+                'summary' => "Removed expense {$expense->title} (PKR {$expense->amount})",
+            ]);
+            $expense->delete();
+        });
+
+        $this->flashMessage = 'Clinic expense removed.';
+    }
+
     public function reopenOnboarding(): void
     {
         $this->doctor->update(['onboarding_dismissed' => false]);
@@ -962,6 +1283,120 @@ class DoctorDashboard extends Component
 
         $cities = ['Karachi', 'Lahore', 'Islamabad', 'Rawalpindi', 'Faisalabad', 'Multan', 'Peshawar', 'Quetta', 'Sialkot', 'Gujranwala'];
 
+        // Clinic Finance Summary (Doctor Dashboard KPIs)
+        $nowTz = Carbon::now($tz);
+        $monthStart = $nowTz->copy()->startOfMonth()->toDateString();
+        $monthEnd = $nowTz->copy()->endOfMonth()->toDateString();
+
+        $todayCollections = (float) ClinicPayment::where('doctor_id', $this->doctor->id)
+            ->where('status', '!=', 'refunded')
+            ->whereDate('payment_date', $today)
+            ->sum('amount_paid');
+
+        $monthCollections = (float) ClinicPayment::where('doctor_id', $this->doctor->id)
+            ->where('status', '!=', 'refunded')
+            ->whereDate('payment_date', '>=', $monthStart)
+            ->whereDate('payment_date', '<=', $monthEnd)
+            ->sum('amount_paid');
+
+        $pendingBalances = (float) ClinicPayment::where('doctor_id', $this->doctor->id)
+            ->whereIn('status', ['pending', 'partially_paid'])
+            ->sum('remaining_balance');
+
+        $monthExpenses = (float) ClinicExpense::where('doctor_id', $this->doctor->id)
+            ->whereDate('expense_date', '>=', $monthStart)
+            ->whereDate('expense_date', '<=', $monthEnd)
+            ->sum('amount');
+
+        $financeSummary = [
+            'today_collections' => round($todayCollections, 2),
+            'month_collections' => round($monthCollections, 2),
+            'pending_balances' => round($pendingBalances, 2),
+            'month_expenses' => round($monthExpenses, 2),
+            'net_month_income' => round($monthCollections - $monthExpenses, 2),
+        ];
+
+        // Filtered Clinic Payments
+        $clinicPaymentsQuery = ClinicPayment::with('appointment')
+            ->where('doctor_id', $this->doctor->id);
+
+        if ($this->financeSearch !== '') {
+            $term = '%' . trim($this->financeSearch) . '%';
+            $clinicPaymentsQuery->where(function ($q) use ($term) {
+                $q->where('patient_name', 'like', $term)
+                    ->orWhere('receipt_number', 'like', $term)
+                    ->orWhere('transaction_reference', 'like', $term);
+            });
+        }
+        if ($this->financeStatusFilter !== '') {
+            $clinicPaymentsQuery->where('status', $this->financeStatusFilter);
+        }
+        if ($this->financeMethodFilter !== '') {
+            $clinicPaymentsQuery->where('payment_method', $this->financeMethodFilter);
+        }
+        if ($this->financeDateFilter !== '') {
+            $clinicPaymentsQuery->whereDate('payment_date', $this->financeDateFilter);
+        }
+
+        $clinicPayments = $clinicPaymentsQuery
+            ->orderByDesc('payment_date')
+            ->orderByDesc('id')
+            ->limit(50)
+            ->get();
+
+        $clinicExpenses = ClinicExpense::where('doctor_id', $this->doctor->id)
+            ->orderByDesc('expense_date')
+            ->orderByDesc('id')
+            ->limit(40)
+            ->get();
+
+        // Financial Report (daily, weekly, monthly, custom)
+        [$reportStart, $reportEnd] = match ($this->reportPeriod) {
+            'daily' => [$today, $today],
+            'weekly' => [$nowTz->copy()->startOfWeek()->toDateString(), $nowTz->copy()->endOfWeek()->toDateString()],
+            'custom' => [
+                $this->reportFromDate ?: $monthStart,
+                $this->reportToDate ?: $today,
+            ],
+            default => [$monthStart, $monthEnd],
+        };
+
+        if ($reportStart > $reportEnd) {
+            [$reportStart, $reportEnd] = [$reportEnd, $reportStart];
+        }
+
+        $reportPayments = ClinicPayment::where('doctor_id', $this->doctor->id)
+            ->whereDate('payment_date', '>=', $reportStart)
+            ->whereDate('payment_date', '<=', $reportEnd)
+            ->get();
+
+        $nonRefundedReportPayments = $reportPayments->where('status', '!=', 'refunded');
+        $reportTotalFees = round((float) $nonRefundedReportPayments->sum('total_fee'), 2);
+        $reportAmountReceived = round((float) $nonRefundedReportPayments->sum('amount_paid'), 2);
+        $reportOutstanding = round((float) $nonRefundedReportPayments->whereIn('status', ['pending', 'partially_paid'])->sum('remaining_balance'), 2);
+        $reportExpenses = round((float) ClinicExpense::where('doctor_id', $this->doctor->id)
+            ->whereDate('expense_date', '>=', $reportStart)
+            ->whereDate('expense_date', '<=', $reportEnd)
+            ->sum('amount'), 2);
+
+        $financeReport = [
+            'start_date' => $reportStart,
+            'end_date' => $reportEnd,
+            'total_consultation_fees' => $reportTotalFees,
+            'total_amount_received' => $reportAmountReceived,
+            'outstanding_balances' => $reportOutstanding,
+            'total_expenses' => $reportExpenses,
+            'net_clinic_income' => round($reportAmountReceived - $reportExpenses, 2),
+            'paid_consultations_count' => $reportPayments->where('status', 'paid')->count(),
+            'pending_payments_count' => $reportPayments->whereIn('status', ['pending', 'partially_paid'])->count(),
+        ];
+
+        $doctorAppointmentsForBilling = $this->doctor->appointments()
+            ->whereIn('status', ['requested', 'confirmed', 'completed'])
+            ->orderByDesc('preferred_date')
+            ->limit(30)
+            ->get();
+
         return view('livewire.doctor-dashboard', compact(
             'appointments',
             'todayCount',
@@ -989,7 +1424,12 @@ class DoctorDashboard extends Component
             'overdueFollowUps',
             'onboardingSteps',
             'onboardingProgress',
-            'cities'
+            'cities',
+            'financeSummary',
+            'clinicPayments',
+            'clinicExpenses',
+            'financeReport',
+            'doctorAppointmentsForBilling'
         ));
     }
 }

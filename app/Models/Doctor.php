@@ -104,6 +104,16 @@ class Doctor extends Model
         return $this->hasMany(Prescription::class);
     }
 
+    public function clinicPayments(): HasMany
+    {
+        return $this->hasMany(ClinicPayment::class);
+    }
+
+    public function clinicExpenses(): HasMany
+    {
+        return $this->hasMany(ClinicExpense::class);
+    }
+
     public function getSpecialtiesListAttribute(): array
     {
         return array_values(array_filter(array_map('trim', explode(',', $this->areas_of_practice ?? ''))));
