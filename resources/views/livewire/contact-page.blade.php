@@ -23,6 +23,11 @@
                         <span class="text-xs uppercase tracking-wider text-white/60 block">Coverage</span>
                         <span>Karachi, Lahore, Islamabad, Rawalpindi, Faisalabad, Multan</span>
                     </div>
+                    <div class="pt-3 border-t border-white/15 flex flex-wrap gap-2 text-xs">
+                        <a href="{{ route('doctors.index') }}" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20">Find a Doctor</a>
+                        <a href="{{ route('patient.login') }}" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20">Patient Login</a>
+                        <a href="{{ route('doctors.register') }}" class="px-3 py-1.5 rounded-lg bg-[#C5A66A] text-[#123F3B] font-semibold">Join as a Doctor</a>
+                    </div>
                 </div>
             </div>
         </div>
@@ -79,4 +84,31 @@
             @endif
         </div>
     </div>
+
+    {{-- FAQ Section --}}
+    <section class="mt-14 bg-white rounded-3xl p-6 sm:p-10 shadow-sm border border-[#123F3B]/10 space-y-6">
+        <div>
+            <span class="text-xs font-semibold uppercase tracking-widest text-[#16766D]">Frequently Asked Questions</span>
+            <h2 class="mt-1 text-2xl font-bold text-[#123F3B]">Common Questions for Patients & Doctors</h2>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 text-sm">
+            <div class="p-4 rounded-2xl bg-[#F7F5EF]/60 border border-[#123F3B]/10">
+                <h3 class="font-bold text-[#123F3B]">How do I book an appointment?</h3>
+                <p class="mt-1.5 text-xs text-[#263632]/80 leading-relaxed">Visit <a href="{{ route('doctors.index') }}" class="text-[#16766D] font-semibold underline">Find a Doctor</a>, open any HOMEOCARE registered doctor's profile, pick an available date and time slot, and submit your request.</p>
+            </div>
+            <div class="p-4 rounded-2xl bg-[#F7F5EF]/60 border border-[#123F3B]/10">
+                <h3 class="font-bold text-[#123F3B]">Why do some clinics say "External Listing – Not Verified by HOMEOCARE"?</h3>
+                <p class="mt-1.5 text-xs text-[#263632]/80 leading-relaxed">Those clinics are retrieved from authorized public places services to help you discover nearby options. They have not registered on HOMEOCARE and cannot accept online bookings through our platform.</p>
+            </div>
+            <div class="p-4 rounded-2xl bg-[#F7F5EF]/60 border border-[#123F3B]/10">
+                <h3 class="font-bold text-[#123F3B]">How do doctors join and get NCH verified?</h3>
+                <p class="mt-1.5 text-xs text-[#263632]/80 leading-relaxed">Practitioners apply via <a href="{{ route('doctors.register') }}" class="text-[#16766D] font-semibold underline">Join as a Doctor</a>. Directory approval and NCH document verification are reviewed separately by our administrators.</p>
+            </div>
+            <div class="p-4 rounded-2xl bg-[#F7F5EF]/60 border border-[#123F3B]/10">
+                <h3 class="font-bold text-[#123F3B]">Can I cancel or track my appointment?</h3>
+                <p class="mt-1.5 text-xs text-[#263632]/80 leading-relaxed">Yes. Sign in to the <a href="{{ route('patient.login') }}" class="text-[#16766D] font-semibold underline">Patient Portal</a> to view appointment statuses, history, and cancel eligible future bookings.</p>
+            </div>
+        </div>
+    </section>
 </div>

@@ -32,6 +32,20 @@
         </div>
     </div>
 
+    <div class="bg-white rounded-2xl p-7 border border-[#123F3B]/10 shadow-sm space-y-4">
+        <h2 class="text-lg font-bold text-[#123F3B]">Registered HOMEOCARE Doctors vs. External Clinic Listings</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 text-sm text-[#263632]/80">
+            <div class="p-4 rounded-xl bg-[#F7F5EF]/70 border border-[#123F3B]/10">
+                <h3 class="font-bold text-[#16766D] mb-1.5">HOMEOCARE Registered Doctors</h3>
+                <p>Practitioners who have applied, been approved by our administrators, and manage their own schedules. Only registered doctors can accept online appointment requests on HOMEOCARE.</p>
+            </div>
+            <div class="p-4 rounded-xl bg-[#F7F5EF]/70 border border-[#123F3B]/10">
+                <h3 class="font-bold text-[#123F3B] mb-1.5">External Clinic Listings</h3>
+                <p>Publicly listed clinics retrieved from authorized places services to help patients discover nearby care. They are clearly labeled <strong>"External Listing – Not Verified by HOMEOCARE"</strong> and link only to external call, map, or website options.</p>
+            </div>
+        </div>
+    </div>
+
     <div class="bg-white rounded-2xl p-8 border border-[#123F3B]/10 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
         <div>
             <h2 class="text-xl font-bold text-[#123F3B]">Are you a Homeopathic Practitioner?</h2>

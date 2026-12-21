@@ -220,8 +220,54 @@
         </div>
     </section>
 
-    {{-- Why Choose HOMEOCARE --}}
-    <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20">
+    {{-- Why Choose HOMEOCARE & Benefits --}}
+    <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 space-y-12">
+        {{-- Popular Cities --}}
+        <div class="bg-white rounded-3xl p-7 sm:p-8 border border-[#123F3B]/10 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-6">
+            <div>
+                <span class="text-xs font-semibold uppercase tracking-widest text-[#16766D]">Popular Cities</span>
+                <h2 class="mt-1 text-xl font-bold text-[#123F3B]">Search Doctors & Clinics by City</h2>
+            </div>
+            <div class="flex flex-wrap gap-2.5">
+                @foreach($cities as $cityItem)
+                    <a href="{{ route('doctors.index', ['city' => $cityItem]) }}" class="px-4 py-2 rounded-xl bg-[#F7F5EF] border border-[#123F3B]/10 text-xs font-semibold text-[#123F3B] hover:bg-[#123F3B] hover:text-white transition-colors">
+                        {{ $cityItem }}
+                    </a>
+                @endforeach
+            </div>
+        </div>
+
+        {{-- Benefits for Patients & Doctors --}}
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div class="bg-white rounded-3xl p-7 border border-[#123F3B]/10 shadow-sm space-y-4">
+                <span class="text-xs font-semibold uppercase tracking-widest text-[#16766D]">For Patients</span>
+                <h3 class="text-xl font-bold text-[#123F3B]">Clear, Honest Healthcare Discovery</h3>
+                <ul class="space-y-2 text-sm text-[#263632]/80">
+                    <li>&bull; Search both HOMEOCARE registered doctors and external clinic listings in one place.</li>
+                    <li>&bull; Book real-time available consultation slots with zero double-booking.</li>
+                    <li>&bull; Track appointments and submit verified feedback from your Patient Portal.</li>
+                </ul>
+                <div class="pt-2 flex flex-wrap gap-3">
+                    <a href="{{ route('doctors.index') }}" class="px-4 py-2.5 rounded-xl bg-[#123F3B] text-white text-xs font-semibold hover:bg-[#16766D]">Book an Appointment</a>
+                    <a href="{{ route('patient.register') }}" class="px-4 py-2.5 rounded-xl border border-[#123F3B]/20 text-[#123F3B] text-xs font-semibold hover:bg-[#F7F5EF]">Create Patient Account</a>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-3xl p-7 border border-[#123F3B]/10 shadow-sm space-y-4">
+                <span class="text-xs font-semibold uppercase tracking-widest text-[#16766D]">For Homeopathic Doctors</span>
+                <h3 class="text-xl font-bold text-[#123F3B]">Grow & Organize Your Practice</h3>
+                <ul class="space-y-2 text-sm text-[#263632]/80">
+                    <li>&bull; Guided onboarding checklist, weekly availability rules, and clinic holiday blocking.</li>
+                    <li>&bull; Dedicated NCH document verification workflow separate from directory listing.</li>
+                    <li>&bull; Manage patient appointments, verified reviews, and subscription plans in one portal.</li>
+                </ul>
+                <div class="pt-2 flex flex-wrap gap-3">
+                    <a href="{{ route('doctors.register') }}" class="px-4 py-2.5 rounded-xl bg-[#16766D] text-white text-xs font-semibold hover:bg-[#123F3B]">Join as a Doctor</a>
+                    <a href="{{ route('how-it-works') }}" class="px-4 py-2.5 rounded-xl border border-[#123F3B]/20 text-[#123F3B] text-xs font-semibold hover:bg-[#F7F5EF]">How It Works</a>
+                </div>
+            </div>
+        </div>
+
         <div class="bg-[#123F3B] rounded-3xl p-8 sm:p-12 text-white grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
             <div class="lg:col-span-5 space-y-4">
                 <span class="text-xs font-semibold uppercase tracking-widest text-[#C5A66A]">Why Choose HOMEOCARE</span>

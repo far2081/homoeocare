@@ -13,6 +13,7 @@ use App\Livewire\DoctorLogin;
 use App\Livewire\DoctorProfile;
 use App\Livewire\DoctorRegistration;
 use App\Livewire\HomePage;
+use App\Livewire\HowItWorksPage;
 use App\Livewire\PatientDashboard;
 use App\Livewire\PatientForgotPassword;
 use App\Livewire\PatientLogin;
@@ -39,7 +40,10 @@ Route::get('/patient/forgot-password', PatientForgotPassword::class)->name('pati
 Route::get('/patient/reset-password/{token}', PatientResetPassword::class)->name('password.reset');
 Route::get('/patient/dashboard', PatientDashboard::class)->middleware('patient')->name('patient.dashboard');
 Route::get('/about', AboutPage::class)->name('about');
+Route::get('/how-it-works', HowItWorksPage::class)->name('how-it-works');
 Route::get('/contact', ContactPage::class)->name('contact');
+Route::view('/privacy-policy', 'legal.privacy-policy')->name('privacy-policy');
+Route::view('/terms-and-conditions', 'legal.terms-and-conditions')->name('terms-and-conditions');
 
 Route::get('/admin/login', AdminLogin::class)->name('admin.login');
 Route::get('/admin', AdminDashboard::class)->middleware('admin')->name('admin.dashboard');

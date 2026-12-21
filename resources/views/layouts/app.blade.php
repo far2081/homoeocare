@@ -52,6 +52,7 @@
                     <a href="{{ route('doctors.index') }}" class="transition-colors {{ request()->routeIs('doctors.*') ? 'text-[#16766D] font-semibold' : 'text-[#263632]/80 hover:text-[#123F3B]' }}">Find a Doctor</a>
                     <a href="{{ route('clinics.index') }}" class="transition-colors {{ request()->routeIs('clinics.*') ? 'text-[#16766D] font-semibold' : 'text-[#263632]/80 hover:text-[#123F3B]' }}">Clinics</a>
                     <a href="{{ route('stores.index') }}" class="transition-colors {{ request()->routeIs('stores.*') ? 'text-[#16766D] font-semibold' : 'text-[#263632]/80 hover:text-[#123F3B]' }}">Medical Stores</a>
+                    <a href="{{ route('how-it-works') }}" class="transition-colors {{ request()->routeIs('how-it-works') ? 'text-[#16766D] font-semibold' : 'text-[#263632]/80 hover:text-[#123F3B]' }}">How It Works</a>
                     <a href="{{ route('about') }}" class="transition-colors {{ request()->routeIs('about') ? 'text-[#16766D] font-semibold' : 'text-[#263632]/80 hover:text-[#123F3B]' }}">About</a>
                     <a href="{{ route('contact') }}" class="transition-colors {{ request()->routeIs('contact') ? 'text-[#16766D] font-semibold' : 'text-[#263632]/80 hover:text-[#123F3B]' }}">Contact</a>
                 </nav>
@@ -86,6 +87,7 @@
             <a href="{{ route('doctors.index') }}" class="block px-3 py-2 rounded-lg text-sm font-medium {{ request()->routeIs('doctors.*') ? 'bg-[#F7F5EF] text-[#16766D]' : 'text-[#263632]' }}">Find a Doctor</a>
             <a href="{{ route('clinics.index') }}" class="block px-3 py-2 rounded-lg text-sm font-medium {{ request()->routeIs('clinics.*') ? 'bg-[#F7F5EF] text-[#16766D]' : 'text-[#263632]' }}">Clinics & Centers</a>
             <a href="{{ route('stores.index') }}" class="block px-3 py-2 rounded-lg text-sm font-medium {{ request()->routeIs('stores.*') ? 'bg-[#F7F5EF] text-[#16766D]' : 'text-[#263632]' }}">Homeopathic Stores</a>
+            <a href="{{ route('how-it-works') }}" class="block px-3 py-2 rounded-lg text-sm font-medium {{ request()->routeIs('how-it-works') ? 'bg-[#F7F5EF] text-[#16766D]' : 'text-[#263632]' }}">How It Works</a>
             <a href="{{ route('about') }}" class="block px-3 py-2 rounded-lg text-sm font-medium {{ request()->routeIs('about') ? 'bg-[#F7F5EF] text-[#16766D]' : 'text-[#263632]' }}">About HOMEOCARE</a>
             <a href="{{ route('contact') }}" class="block px-3 py-2 rounded-lg text-sm font-medium {{ request()->routeIs('contact') ? 'bg-[#F7F5EF] text-[#16766D]' : 'text-[#263632]' }}">Contact</a>
             <div class="pt-3 border-t border-[#123F3B]/10 flex flex-col gap-2">
@@ -151,8 +153,11 @@
                 <div>
                     <h4 class="text-xs font-semibold uppercase tracking-wider text-[#C5A66A] mb-4">Platform</h4>
                     <ul class="space-y-2.5 text-sm text-white/80">
+                        <li><a href="{{ route('how-it-works') }}" class="hover:text-white transition-colors">How It Works</a></li>
                         <li><a href="{{ route('about') }}" class="hover:text-white transition-colors">About HOMEOCARE</a></li>
-                        <li><a href="{{ route('contact') }}" class="hover:text-white transition-colors">Contact Us</a></li>
+                        <li><a href="{{ route('contact') }}" class="hover:text-white transition-colors">Contact & FAQ</a></li>
+                        <li><a href="{{ route('privacy-policy') }}" class="hover:text-white transition-colors">Privacy Policy</a></li>
+                        <li><a href="{{ route('terms-and-conditions') }}" class="hover:text-white transition-colors">Terms & Conditions</a></li>
                         <li><a href="{{ route('admin.dashboard') }}" class="hover:text-white transition-colors">Admin Portal</a></li>
                     </ul>
                 </div>
