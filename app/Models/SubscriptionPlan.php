@@ -37,6 +37,8 @@ class SubscriptionPlan extends Model
         'appointment_management' => 'Confirm & Complete Appointments',
         'reviews_insights' => 'Patient Reviews & Ratings Insights',
         'clinical_records' => 'Consultations, Prescriptions & Follow-Ups',
+        'multi_branch' => 'Multiple Clinic & Branch Management',
+        'clinic_staff' => 'Clinic Staff & Receptionist Accounts',
     ];
 
     public function subscriptions(): HasMany

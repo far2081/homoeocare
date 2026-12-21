@@ -43,16 +43,22 @@
                 <thead>
                     <tr class="border-b border-[#123F3B]/15 text-xs uppercase text-[#123F3B]/75">
                         <th class="py-2 pr-4">Medicine / Remedy</th>
-                        <th class="py-2 pr-4">Potency / Details</th>
-                        <th class="py-2">Dosage & Instructions</th>
+                        <th class="py-2 pr-4">Potency / Strength</th>
+                        <th class="py-2 pr-4">Dosage</th>
+                        <th class="py-2 pr-4">Frequency & Duration</th>
+                        <th class="py-2">Instructions</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-[#123F3B]/10">
                     @foreach($prescription->items ?? [] as $item)
                         <tr>
                             <td class="py-3 pr-4 font-semibold text-[#123F3B]">{{ $item['medicine'] ?? '' }}</td>
-                            <td class="py-3 pr-4 text-[#263632]/85">{{ $item['potency'] ?? '—' }}</td>
-                            <td class="py-3 text-[#263632]/85">{{ $item['dosage'] ?? '' }} {{ !empty($item['instructions']) ? '— ' . $item['instructions'] : '' }}</td>
+                            <td class="py-3 pr-4 text-[#263632]/85">{{ !empty($item['potency']) ? $item['potency'] : '—' }}</td>
+                            <td class="py-3 pr-4 text-[#263632]/85">{{ $item['dosage'] ?? '—' }}</td>
+                            <td class="py-3 pr-4 text-[#263632]/85">
+                                {{ trim(($item['frequency'] ?? '') . (!empty($item['duration']) ? ' • ' . $item['duration'] : '')) ?: '—' }}
+                            </td>
+                            <td class="py-3 text-[#263632]/85">{{ !empty($item['instructions']) ? $item['instructions'] : '—' }}</td>
                         </tr>
                     @endforeach
                 </tbody>

@@ -10,6 +10,7 @@ class Appointment extends Model
 {
     protected $fillable = [
         'doctor_id',
+        'clinic_branch_id',
         'user_id',
         'patient_name',
         'patient_phone',
@@ -21,15 +22,22 @@ class Appointment extends Model
         'active_slot_key',
         'notes',
         'status',
+        'checked_in_at',
     ];
 
     protected $casts = [
         'preferred_date' => 'date',
+        'checked_in_at' => 'datetime',
     ];
 
     public function doctor(): BelongsTo
     {
         return $this->belongsTo(Doctor::class);
+    }
+
+    public function branch(): BelongsTo
+    {
+        return $this->belongsTo(ClinicBranch::class, 'clinic_branch_id');
     }
 
     public function user(): BelongsTo

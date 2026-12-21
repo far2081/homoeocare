@@ -6,9 +6,11 @@ use App\Mail\AppointmentStatusMail;
 use App\Mail\ClinicalUpdateMail;
 use App\Mail\NchVerificationStatusMail;
 use App\Models\Appointment;
+use App\Models\ClinicBranch;
 use App\Models\ClinicExpense;
 use App\Models\ClinicFinanceAuditLog;
 use App\Models\ClinicPayment;
+use App\Models\ClinicStaff;
 use App\Models\ClinicalAuditLog;
 use App\Models\Consultation;
 use App\Models\Doctor;
@@ -21,6 +23,7 @@ use App\Models\PlatformSetting;
 use App\Models\Prescription;
 use App\Models\SubscriptionPayment;
 use App\Models\SubscriptionPlan;
+use App\Models\User;
 use App\Services\AppointmentSlotService;
 use App\Services\SubscriptionService;
 use Carbon\Carbon;
@@ -28,6 +31,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Layout;
@@ -146,18 +150,84 @@ class DoctorDashboard extends Component
     public string $reportFromDate = '';
     public string $reportToDate = '';
 
+    // Staff Context
+    public ?ClinicStaff $staffMember = null;
+
+    // Multi-Medicine Prescription Rows
+    public ?int $editingPrescriptionId = null;
+    public array $rxItems = [];
+
+    // Daily Practice Dashboard & Staff Booking
+    public string $dailyDateFilter = '';
+    public string $dailyBranchFilter = '';
+    public string $staffBookPatientName = '';
+    public string $staffBookPatientPhone = '';
+    public string $staffBookPatientEmail = '';
+    public string $staffBookBranchId = '';
+    public string $staffBookDate = '';
+    public string $staffBookSlotStart = '';
+    public string $staffBookNotes = '';
+
+    // Multiple Clinic & Branch Management
+    public ?int $editingBranchId = null;
+    public string $branchName = '';
+    public string $branchAddress = '';
+    public string $branchCity = 'Karachi';
+    public string $branchContact = '';
+    public string $branchEmail = '';
+    public array $branchWorkingDays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    public string $branchOpeningTime = '09:00';
+    public string $branchClosingTime = '17:00';
+    public string $branchBreakStart = '';
+    public string $branchBreakEnd = '';
+    public int $branchSlotDuration = 30;
+    public string $branchMaxDaily = '';
+    public string $branchInstructions = '';
+    public string $branchDescription = '';
+
+    // Clinic Staff Management
+    public ?int $editingStaffId = null;
+    public string $staffName = '';
+    public string $staffEmail = '';
+    public string $staffPassword = '';
+    public string $staffRole = 'receptionist';
+    public string $staffBranchId = '';
+    public array $staffPermissions = [];
+
+    // Clinic Settings
+    public int $clinicSlotDuration = 30;
+    public string $clinicBreakStart = '';
+    public string $clinicBreakEnd = '';
+    public string $clinicMaxDaily = '';
+    public string $clinicBookingInstructions = '';
+
     public function mount(): void
     {
         $user = Auth::user();
-        $doctor = $user->doctor;
 
-        if (!$doctor) {
-            abort(404, 'Doctor profile not found for this account.');
+        if ($user->role === 'staff') {
+            $staff = $user->clinicStaff()->with('doctor')->first();
+            if (!$staff || !$staff->is_active || !$staff->doctor || $user->is_suspended) {
+                abort(403, 'Unauthorized or suspended staff account.');
+            }
+            $this->staffMember = $staff;
+            $this->doctor = $staff->doctor;
+            if ($staff->clinic_branch_id) {
+                $this->dailyBranchFilter = (string) $staff->clinic_branch_id;
+                $this->staffBookBranchId = (string) $staff->clinic_branch_id;
+            }
+        } else {
+            $doctor = $user->doctor;
+            if (!$doctor) {
+                abort(404, 'Doctor profile not found for this account.');
+            }
+            $this->doctor = $doctor;
         }
 
-        $this->doctor = $doctor;
         $tz = config('app.timezone', 'UTC');
         $this->scheduleDate = now($tz)->format('Y-m-d');
+        $this->dailyDateFilter = now($tz)->format('Y-m-d');
+        $this->staffBookDate = now($tz)->addDay()->format('Y-m-d');
         $this->unavailable_date = now($tz)->addDay()->format('Y-m-d');
         $this->consultDate = now($tz)->format('Y-m-d');
         $this->payDate = now($tz)->format('Y-m-d');
@@ -167,12 +237,40 @@ class DoctorDashboard extends Component
         if ($this->doctor->consultation_fee !== null) {
             $this->payTotalFee = (string) $this->doctor->consultation_fee;
         }
+        $this->rxItems = [[
+            'medicine' => '',
+            'potency' => '',
+            'dosage' => '',
+            'frequency' => '',
+            'duration' => '',
+            'instructions' => '',
+        ]];
+        $this->staffPermissions = ClinicStaff::DEFAULT_PERMISSIONS['receptionist'];
         $this->fillProfileFields();
+    }
+
+    public function isOwnerDoctor(): bool
+    {
+        return $this->staffMember === null;
+    }
+
+    public function canDo(string $permission): bool
+    {
+        if ($this->staffMember === null) {
+            return true;
+        }
+
+        return $this->staffMember->hasPermission($permission);
     }
 
     protected function fillProfileFields(): void
     {
         $this->phone = $this->doctor->phone ?? '';
+        $this->clinicSlotDuration = (int) ($this->doctor->default_slot_duration ?: 30);
+        $this->clinicBreakStart = $this->doctor->break_start ?? '';
+        $this->clinicBreakEnd = $this->doctor->break_end ?? '';
+        $this->clinicMaxDaily = $this->doctor->max_daily_appointments !== null ? (string) $this->doctor->max_daily_appointments : '';
+        $this->clinicBookingInstructions = $this->doctor->booking_instructions ?? '';
         $this->whatsapp = $this->doctor->whatsapp ?? '';
         $this->city = $this->doctor->city ?? '';
         $this->clinic_name = $this->doctor->clinic_name ?? '';
@@ -559,6 +657,10 @@ class DoctorDashboard extends Component
 
     public function saveConsultation(): void
     {
+        if (!$this->isOwnerDoctor()) {
+            abort(403, 'Clinical records are restricted to the treating doctor.');
+        }
+
         if ($this->doctor->application_status !== 'approved') {
             $this->errorMessage = 'Your directory application must be approved before creating consultation records.';
             return;
@@ -652,6 +754,10 @@ class DoctorDashboard extends Component
 
     public function scheduleFollowUpAppointment(int $consultationId, ?string $slotStart = null): void
     {
+        if (!$this->isOwnerDoctor()) {
+            abort(403, 'Clinical records are restricted to the treating doctor.');
+        }
+
         if ($this->doctor->application_status !== 'approved') {
             $this->errorMessage = 'Your directory application must be approved before scheduling follow-ups.';
             return;
@@ -754,8 +860,90 @@ class DoctorDashboard extends Component
         $this->flashMessage = "Follow-up appointment confirmed for {$followUpAppt->preferred_date->format('M d, Y')} ({$followUpAppt->preferred_time}).";
     }
 
+    public function addRxRow(): void
+    {
+        if (!$this->isOwnerDoctor()) {
+            abort(403);
+        }
+
+        $this->rxItems[] = [
+            'medicine' => '',
+            'potency' => '',
+            'dosage' => '',
+            'frequency' => '',
+            'duration' => '',
+            'instructions' => '',
+        ];
+    }
+
+    public function removeRxRow(int $index): void
+    {
+        if (!$this->isOwnerDoctor()) {
+            abort(403);
+        }
+
+        if (count($this->rxItems) <= 1) {
+            return;
+        }
+
+        unset($this->rxItems[$index]);
+        $this->rxItems = array_values($this->rxItems);
+    }
+
+    public function editPrescription(int $prescriptionId): void
+    {
+        if (!$this->isOwnerDoctor()) {
+            abort(403, 'Clinical records are restricted to the treating doctor.');
+        }
+
+        $rx = Prescription::where('id', $prescriptionId)
+            ->where('doctor_id', $this->doctor->id)
+            ->firstOrFail();
+
+        $this->editingPrescriptionId = $rx->id;
+        $this->rxConsultationId = $rx->consultation_id;
+        $this->rxNotes = $rx->notes ?? '';
+        $this->rxItems = collect($rx->items ?? [])->map(fn ($item) => [
+            'medicine' => $item['medicine'] ?? '',
+            'potency' => $item['potency'] ?? '',
+            'dosage' => $item['dosage'] ?? '',
+            'frequency' => $item['frequency'] ?? '',
+            'duration' => $item['duration'] ?? '',
+            'instructions' => $item['instructions'] ?? '',
+        ])->values()->all();
+
+        if (empty($this->rxItems)) {
+            $this->rxItems = [[
+                'medicine' => '',
+                'potency' => '',
+                'dosage' => '',
+                'frequency' => '',
+                'duration' => '',
+                'instructions' => '',
+            ]];
+        }
+    }
+
+    public function cancelEditPrescription(): void
+    {
+        $this->editingPrescriptionId = null;
+        $this->rxNotes = '';
+        $this->rxItems = [[
+            'medicine' => '',
+            'potency' => '',
+            'dosage' => '',
+            'frequency' => '',
+            'duration' => '',
+            'instructions' => '',
+        ]];
+    }
+
     public function savePrescription(): void
     {
+        if (!$this->isOwnerDoctor()) {
+            abort(403, 'Clinical records are restricted to the treating doctor.');
+        }
+
         if ($this->doctor->application_status !== 'approved') {
             $this->errorMessage = 'Your directory application must be approved before issuing prescriptions.';
             return;
@@ -766,17 +954,69 @@ class DoctorDashboard extends Component
             return;
         }
 
-        if (!$this->selectedPatientAppointmentId) {
+        if (!$this->selectedPatientAppointmentId && !$this->editingPrescriptionId) {
             return;
         }
 
+        // Backward compatibility: if single-item legacy properties are populated and rxItems first row is empty
+        $hasRxItemsInput = collect($this->rxItems)->contains(fn ($r) => trim((string) ($r['medicine'] ?? '')) !== '');
+        if (!$hasRxItemsInput && trim($this->rxMedicine) !== '') {
+            $this->rxItems = [[
+                'medicine' => $this->rxMedicine,
+                'potency' => $this->rxPotency,
+                'dosage' => $this->rxDosage,
+                'frequency' => '',
+                'duration' => '',
+                'instructions' => $this->rxInstructions,
+            ]];
+        }
+
         $validated = $this->validate([
-            'rxMedicine' => 'required|string|min:2|max:150',
-            'rxPotency' => 'nullable|string|max:80',
-            'rxDosage' => 'required|string|min:2|max:200',
-            'rxInstructions' => 'nullable|string|max:300',
+            'rxItems' => 'required|array|min:1',
+            'rxItems.*.medicine' => 'required|string|min:2|max:150',
+            'rxItems.*.potency' => 'nullable|string|max:80',
+            'rxItems.*.dosage' => 'required|string|min:1|max:200',
+            'rxItems.*.frequency' => 'nullable|string|max:120',
+            'rxItems.*.duration' => 'nullable|string|max:120',
+            'rxItems.*.instructions' => 'nullable|string|max:300',
             'rxNotes' => 'nullable|string|max:1000',
         ]);
+
+        $normalizedItems = collect($validated['rxItems'])->map(fn ($row) => [
+            'medicine' => trim($row['medicine']),
+            'potency' => trim($row['potency'] ?? ''),
+            'dosage' => trim($row['dosage']),
+            'frequency' => trim($row['frequency'] ?? ''),
+            'duration' => trim($row['duration'] ?? ''),
+            'instructions' => trim($row['instructions'] ?? ''),
+        ])->values()->all();
+
+        if ($this->editingPrescriptionId) {
+            $existing = Prescription::where('id', $this->editingPrescriptionId)
+                ->where('doctor_id', $this->doctor->id)
+                ->firstOrFail();
+
+            DB::transaction(function () use ($existing, $normalizedItems, $validated) {
+                $existing->update([
+                    'items' => $normalizedItems,
+                    'notes' => !empty($validated['rxNotes']) ? trim($validated['rxNotes']) : null,
+                ]);
+
+                ClinicalAuditLog::create([
+                    'doctor_id' => $this->doctor->id,
+                    'actor_user_id' => Auth::id(),
+                    'record_type' => 'prescription',
+                    'record_id' => $existing->id,
+                    'action' => 'updated',
+                    'summary' => 'Updated prescription #' . $existing->id . ' (' . count($normalizedItems) . ' remedies)',
+                ]);
+            });
+
+            $this->cancelEditPrescription();
+            $this->errorMessage = '';
+            $this->flashMessage = 'Prescription updated.';
+            return;
+        }
 
         $appointment = Appointment::where('id', $this->selectedPatientAppointmentId)
             ->where('doctor_id', $this->doctor->id)
@@ -788,20 +1028,15 @@ class DoctorDashboard extends Component
                 ->firstOrFail();
         }
 
-        DB::transaction(function () use ($validated, $appointment) {
+        DB::transaction(function () use ($validated, $normalizedItems, $appointment) {
             $prescription = Prescription::create([
                 'consultation_id' => $this->rxConsultationId,
                 'doctor_id' => $this->doctor->id,
                 'patient_user_id' => $appointment->user_id,
                 'patient_name' => $appointment->patient_name,
                 'prescription_date' => now(config('app.timezone', 'UTC'))->toDateString(),
-                'items' => [[
-                    'medicine' => trim($validated['rxMedicine']),
-                    'potency' => trim($validated['rxPotency'] ?? ''),
-                    'dosage' => trim($validated['rxDosage']),
-                    'instructions' => trim($validated['rxInstructions'] ?? ''),
-                ]],
-                'notes' => $validated['rxNotes'] ? trim($validated['rxNotes']) : null,
+                'items' => $normalizedItems,
+                'notes' => !empty($validated['rxNotes']) ? trim($validated['rxNotes']) : null,
             ]);
 
             ClinicalAuditLog::create([
@@ -810,7 +1045,7 @@ class DoctorDashboard extends Component
                 'record_type' => 'prescription',
                 'record_id' => $prescription->id,
                 'action' => 'created',
-                'summary' => 'Issued prescription #' . $prescription->id . ' for ' . $appointment->patient_name,
+                'summary' => 'Issued prescription #' . $prescription->id . ' (' . count($normalizedItems) . ' remedies) for ' . $appointment->patient_name,
             ]);
         });
 
@@ -827,6 +1062,14 @@ class DoctorDashboard extends Component
         }
 
         $this->reset(['rxMedicine', 'rxPotency', 'rxDosage', 'rxInstructions', 'rxNotes']);
+        $this->rxItems = [[
+            'medicine' => '',
+            'potency' => '',
+            'dosage' => '',
+            'frequency' => '',
+            'duration' => '',
+            'instructions' => '',
+        ]];
         $this->errorMessage = '';
         $this->flashMessage = 'Prescription saved and linked to patient record.';
     }
@@ -858,6 +1101,10 @@ class DoctorDashboard extends Component
 
     public function recordClinicPayment(): void
     {
+        if (!$this->canDo('record_payment')) {
+            abort(403, 'Payment recording is not enabled for your account.');
+        }
+
         $this->errorMessage = '';
 
         $validated = $this->validate([
@@ -957,6 +1204,10 @@ class DoctorDashboard extends Component
 
     public function addPaymentInstallment(?int $paymentId = null, ?float $amount = null, ?string $method = null): void
     {
+        if (!$this->canDo('record_payment')) {
+            abort(403, 'Payment recording is not enabled for your account.');
+        }
+
         $this->errorMessage = '';
         $targetId = $paymentId ?? $this->installmentPaymentId;
         $rawAmount = $amount ?? $this->installmentAmount;
@@ -1019,6 +1270,10 @@ class DoctorDashboard extends Component
 
     public function refundClinicPayment(int $paymentId): void
     {
+        if (!$this->canDo('record_payment')) {
+            abort(403, 'Payment recording is not enabled for your account.');
+        }
+
         $payment = ClinicPayment::where('id', $paymentId)
             ->where('doctor_id', $this->doctor->id)
             ->firstOrFail();
@@ -1046,6 +1301,10 @@ class DoctorDashboard extends Component
 
     public function saveClinicExpense(): void
     {
+        if (!$this->isOwnerDoctor()) {
+            abort(403, 'Only the owning doctor can manage clinic expenses.');
+        }
+
         $this->errorMessage = '';
 
         $validated = $this->validate([
@@ -1087,6 +1346,10 @@ class DoctorDashboard extends Component
 
     public function deleteClinicExpense(int $expenseId): void
     {
+        if (!$this->isOwnerDoctor()) {
+            abort(403, 'Only the owning doctor can manage clinic expenses.');
+        }
+
         $expense = ClinicExpense::where('id', $expenseId)
             ->where('doctor_id', $this->doctor->id)
             ->firstOrFail();
@@ -1104,6 +1367,434 @@ class DoctorDashboard extends Component
         });
 
         $this->flashMessage = 'Clinic expense removed.';
+    }
+
+    public function checkInAppointment(int $appointmentId): void
+    {
+        if (!$this->canDo('checkin_patient')) {
+            abort(403, 'You do not have permission to check in patients.');
+        }
+
+        $query = Appointment::where('id', $appointmentId)
+            ->where('doctor_id', $this->doctor->id);
+
+        if ($this->staffMember && $this->staffMember->clinic_branch_id) {
+            $query->where('clinic_branch_id', $this->staffMember->clinic_branch_id);
+        }
+
+        $appointment = $query->firstOrFail();
+
+        if (!in_array($appointment->status, ['requested', 'confirmed'], true)) {
+            $this->errorMessage = 'Only requested or confirmed appointments can be checked in.';
+            return;
+        }
+
+        $appointment->update([
+            'status' => 'confirmed',
+            'checked_in_at' => now(),
+        ]);
+
+        $this->flashMessage = "{$appointment->patient_name} checked in.";
+    }
+
+    public function createStaffBooking(): void
+    {
+        if (!$this->canDo('create_booking')) {
+            abort(403, 'You do not have permission to create bookings.');
+        }
+
+        if ($this->doctor->application_status !== 'approved') {
+            $this->errorMessage = 'Doctor directory application must be approved before creating bookings.';
+            return;
+        }
+
+        $validated = $this->validate([
+            'staffBookPatientName' => 'required|string|min:2|max:120',
+            'staffBookPatientPhone' => 'required|string|min:7|max:30',
+            'staffBookPatientEmail' => 'nullable|email|max:150',
+            'staffBookBranchId' => 'nullable|integer',
+            'staffBookDate' => 'required|date|after_or_equal:today',
+            'staffBookSlotStart' => 'required|string|max:10',
+            'staffBookNotes' => 'nullable|string|max:1000',
+        ]);
+
+        $branchId = !empty($validated['staffBookBranchId']) ? (int) $validated['staffBookBranchId'] : null;
+        if ($this->staffMember && $this->staffMember->clinic_branch_id) {
+            $branchId = $this->staffMember->clinic_branch_id;
+        }
+        if ($branchId !== null) {
+            ClinicBranch::where('id', $branchId)
+                ->where('doctor_id', $this->doctor->id)
+                ->where('is_active', true)
+                ->firstOrFail();
+        }
+
+        $slotService = app(AppointmentSlotService::class);
+        $slot = $slotService->findAvailableSlot($this->doctor, $validated['staffBookDate'], $validated['staffBookSlotStart']);
+
+        if (!$slot) {
+            $this->errorMessage = 'Selected time slot is not available for booking.';
+            return;
+        }
+
+        $activeSlotKey = $this->doctor->id . '|' . $validated['staffBookDate'] . '|' . $slot['start'];
+
+        try {
+            $appointment = DB::transaction(function () use ($validated, $slot, $activeSlotKey, $branchId) {
+                $lockedDoctor = Doctor::where('id', $this->doctor->id)->lockForUpdate()->firstOrFail();
+                if (!app(AppointmentSlotService::class)->findAvailableSlot($lockedDoctor, $validated['staffBookDate'], $slot['start'])) {
+                    return null;
+                }
+
+                return Appointment::create([
+                    'doctor_id' => $lockedDoctor->id,
+                    'clinic_branch_id' => $branchId,
+                    'user_id' => null,
+                    'patient_name' => trim($validated['staffBookPatientName']),
+                    'patient_phone' => trim($validated['staffBookPatientPhone']),
+                    'patient_email' => !empty($validated['staffBookPatientEmail']) ? trim($validated['staffBookPatientEmail']) : null,
+                    'preferred_date' => $validated['staffBookDate'],
+                    'preferred_time' => $slot['label'],
+                    'slot_start_time' => $slot['start'],
+                    'slot_end_time' => $slot['end'],
+                    'active_slot_key' => $activeSlotKey,
+                    'notes' => !empty($validated['staffBookNotes']) ? trim($validated['staffBookNotes']) : null,
+                    'status' => 'confirmed',
+                ]);
+            });
+        } catch (QueryException) {
+            $this->errorMessage = 'This time slot was just reserved. Please select another slot.';
+            return;
+        }
+
+        if (!$appointment) {
+            $this->errorMessage = 'This time slot is no longer available.';
+            return;
+        }
+
+        $this->reset(['staffBookPatientName', 'staffBookPatientPhone', 'staffBookPatientEmail', 'staffBookSlotStart', 'staffBookNotes']);
+        $this->errorMessage = '';
+        $this->flashMessage = "Appointment booked for {$appointment->patient_name} on {$appointment->preferred_date->format('M d, Y')} ({$appointment->preferred_time}).";
+    }
+
+    public function saveBranch(): void
+    {
+        if (!$this->canDo('manage_branch')) {
+            abort(403, 'You do not have permission to manage clinic branches.');
+        }
+
+        if (!app(SubscriptionService::class)->canAccessFeature($this->doctor, 'multi_branch')) {
+            $this->errorMessage = 'Your current subscription plan does not include Multi-Branch Management. Please upgrade your plan.';
+            return;
+        }
+
+        $validated = $this->validate([
+            'branchName' => 'required|string|min:2|max:150',
+            'branchAddress' => 'required|string|min:4|max:255',
+            'branchCity' => 'required|string|max:80',
+            'branchContact' => 'required|string|min:7|max:40',
+            'branchEmail' => 'nullable|email|max:150',
+            'branchWorkingDays' => 'required|array|min:1',
+            'branchOpeningTime' => 'required|string|max:10',
+            'branchClosingTime' => 'required|string|max:10',
+            'branchBreakStart' => 'nullable|string|max:10',
+            'branchBreakEnd' => 'nullable|string|max:10',
+            'branchSlotDuration' => 'required|integer|in:15,20,30,45,60',
+            'branchMaxDaily' => 'nullable|integer|min:1|max:200',
+            'branchInstructions' => 'nullable|string|max:1000',
+            'branchDescription' => 'nullable|string|max:1000',
+        ]);
+
+        if ($validated['branchOpeningTime'] >= $validated['branchClosingTime']) {
+            $this->addError('branchClosingTime', 'Closing time must be after opening time.');
+            return;
+        }
+
+        $payload = [
+            'doctor_id' => $this->doctor->id,
+            'name' => trim($validated['branchName']),
+            'address' => trim($validated['branchAddress']),
+            'city' => trim($validated['branchCity']),
+            'contact_number' => trim($validated['branchContact']),
+            'email' => !empty($validated['branchEmail']) ? trim($validated['branchEmail']) : null,
+            'working_days' => array_values($validated['branchWorkingDays']),
+            'opening_time' => $validated['branchOpeningTime'],
+            'closing_time' => $validated['branchClosingTime'],
+            'break_start' => $validated['branchBreakStart'] ?: null,
+            'break_end' => $validated['branchBreakEnd'] ?: null,
+            'slot_duration_minutes' => (int) $validated['branchSlotDuration'],
+            'max_daily_appointments' => !empty($validated['branchMaxDaily']) ? (int) $validated['branchMaxDaily'] : null,
+            'booking_instructions' => !empty($validated['branchInstructions']) ? trim($validated['branchInstructions']) : null,
+            'description' => !empty($validated['branchDescription']) ? trim($validated['branchDescription']) : null,
+        ];
+
+        if ($this->editingBranchId) {
+            if ($this->staffMember && $this->staffMember->clinic_branch_id && $this->staffMember->clinic_branch_id !== $this->editingBranchId) {
+                abort(403, 'You may only edit your assigned branch.');
+            }
+            $branch = ClinicBranch::where('id', $this->editingBranchId)
+                ->where('doctor_id', $this->doctor->id)
+                ->firstOrFail();
+            $branch->update($payload);
+            $this->flashMessage = "Branch '{$branch->name}' updated.";
+        } else {
+            if ($this->staffMember && $this->staffMember->clinic_branch_id) {
+                abort(403, 'Branch-scoped staff cannot create new branches.');
+            }
+            $branch = ClinicBranch::create($payload + ['is_active' => true]);
+            $this->flashMessage = "Branch '{$branch->name}' created.";
+        }
+
+        $this->resetBranchForm();
+    }
+
+    public function editBranch(int $branchId): void
+    {
+        if (!$this->canDo('manage_branch')) {
+            abort(403);
+        }
+
+        $branch = ClinicBranch::where('id', $branchId)
+            ->where('doctor_id', $this->doctor->id)
+            ->firstOrFail();
+
+        if ($this->staffMember && $this->staffMember->clinic_branch_id && $this->staffMember->clinic_branch_id !== $branch->id) {
+            abort(403);
+        }
+
+        $this->editingBranchId = $branch->id;
+        $this->branchName = $branch->name;
+        $this->branchAddress = $branch->address;
+        $this->branchCity = $branch->city;
+        $this->branchContact = $branch->contact_number;
+        $this->branchEmail = $branch->email ?? '';
+        $this->branchWorkingDays = $branch->working_days ?? ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
+        $this->branchOpeningTime = $branch->opening_time ?? '09:00';
+        $this->branchClosingTime = $branch->closing_time ?? '17:00';
+        $this->branchBreakStart = $branch->break_start ?? '';
+        $this->branchBreakEnd = $branch->break_end ?? '';
+        $this->branchSlotDuration = (int) ($branch->slot_duration_minutes ?: 30);
+        $this->branchMaxDaily = $branch->max_daily_appointments !== null ? (string) $branch->max_daily_appointments : '';
+        $this->branchInstructions = $branch->booking_instructions ?? '';
+        $this->branchDescription = $branch->description ?? '';
+    }
+
+    public function resetBranchForm(): void
+    {
+        $this->editingBranchId = null;
+        $this->reset(['branchName', 'branchAddress', 'branchContact', 'branchEmail', 'branchBreakStart', 'branchBreakEnd', 'branchMaxDaily', 'branchInstructions', 'branchDescription']);
+        $this->branchCity = $this->doctor->city ?? 'Karachi';
+        $this->branchWorkingDays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+        $this->branchOpeningTime = '09:00';
+        $this->branchClosingTime = '17:00';
+        $this->branchSlotDuration = 30;
+    }
+
+    public function toggleBranchStatus(int $branchId): void
+    {
+        if (!$this->canDo('manage_branch')) {
+            abort(403);
+        }
+
+        if (!app(SubscriptionService::class)->canAccessFeature($this->doctor, 'multi_branch')) {
+            $this->errorMessage = 'Your current subscription plan does not include Multi-Branch Management.';
+            return;
+        }
+
+        $branch = ClinicBranch::where('id', $branchId)
+            ->where('doctor_id', $this->doctor->id)
+            ->firstOrFail();
+
+        $branch->update(['is_active' => !$branch->is_active]);
+        $this->flashMessage = "Branch '{$branch->name}' is now " . ($branch->is_active ? 'active' : 'inactive') . '.';
+    }
+
+    public function updatedStaffRole($value): void
+    {
+        if (!$this->editingStaffId) {
+            $this->staffPermissions = ClinicStaff::DEFAULT_PERMISSIONS[$value] ?? ['view_schedule'];
+        }
+    }
+
+    public function saveStaff(): void
+    {
+        if (!$this->canDo('manage_staff')) {
+            abort(403, 'You do not have permission to manage clinic staff.');
+        }
+
+        if (!app(SubscriptionService::class)->canAccessFeature($this->doctor, 'clinic_staff')) {
+            $this->errorMessage = 'Your current subscription plan does not include Clinic Staff Management. Please upgrade your plan.';
+            return;
+        }
+
+        $allowedPerms = array_keys(ClinicStaff::AVAILABLE_PERMISSIONS);
+        $cleanPerms = array_values(array_intersect($this->staffPermissions, $allowedPerms));
+
+        $rules = [
+            'staffName' => 'required|string|min:2|max:120',
+            'staffEmail' => 'required|email|max:150',
+            'staffRole' => 'required|in:' . implode(',', array_keys(ClinicStaff::ROLES)),
+            'staffBranchId' => 'nullable|integer',
+        ];
+        if (!$this->editingStaffId) {
+            $rules['staffPassword'] = 'required|string|min:8|max:100';
+        } else {
+            $rules['staffPassword'] = 'nullable|string|min:8|max:100';
+        }
+
+        $validated = $this->validate($rules);
+
+        $branchId = !empty($validated['staffBranchId']) ? (int) $validated['staffBranchId'] : null;
+        if ($branchId !== null) {
+            ClinicBranch::where('id', $branchId)
+                ->where('doctor_id', $this->doctor->id)
+                ->firstOrFail();
+        }
+
+        if ($this->editingStaffId) {
+            $staff = ClinicStaff::with('user')
+                ->where('id', $this->editingStaffId)
+                ->where('doctor_id', $this->doctor->id)
+                ->firstOrFail();
+
+            $emailTaken = User::where('email', trim($validated['staffEmail']))
+                ->where('id', '!=', $staff->user_id)
+                ->exists();
+            if ($emailTaken) {
+                $this->addError('staffEmail', 'This email is already in use.');
+                return;
+            }
+
+            DB::transaction(function () use ($staff, $validated, $branchId, $cleanPerms) {
+                $userUpdates = [
+                    'name' => trim($validated['staffName']),
+                    'email' => trim($validated['staffEmail']),
+                ];
+                if (!empty($validated['staffPassword'])) {
+                    $userUpdates['password'] = Hash::make($validated['staffPassword']);
+                }
+                $staff->user->update($userUpdates);
+
+                $staff->update([
+                    'clinic_branch_id' => $branchId,
+                    'staff_role' => $validated['staffRole'],
+                    'permissions' => $cleanPerms,
+                ]);
+            });
+
+            $this->flashMessage = "Staff member '{$validated['staffName']}' updated.";
+        } else {
+            if (User::where('email', trim($validated['staffEmail']))->exists()) {
+                $this->addError('staffEmail', 'This email is already registered.');
+                return;
+            }
+
+            DB::transaction(function () use ($validated, $branchId, $cleanPerms) {
+                $user = User::create([
+                    'name' => trim($validated['staffName']),
+                    'email' => trim($validated['staffEmail']),
+                    'password' => Hash::make($validated['staffPassword']),
+                    'role' => 'staff',
+                    'is_suspended' => false,
+                ]);
+
+                ClinicStaff::create([
+                    'doctor_id' => $this->doctor->id,
+                    'user_id' => $user->id,
+                    'clinic_branch_id' => $branchId,
+                    'staff_role' => $validated['staffRole'],
+                    'permissions' => $cleanPerms,
+                    'is_active' => true,
+                ]);
+            });
+
+            $this->flashMessage = "Staff account created for {$validated['staffName']}.";
+        }
+
+        $this->resetStaffForm();
+    }
+
+    public function editStaff(int $staffId): void
+    {
+        if (!$this->canDo('manage_staff')) {
+            abort(403);
+        }
+
+        $staff = ClinicStaff::with('user')
+            ->where('id', $staffId)
+            ->where('doctor_id', $this->doctor->id)
+            ->firstOrFail();
+
+        $this->editingStaffId = $staff->id;
+        $this->staffName = $staff->user->name;
+        $this->staffEmail = $staff->user->email;
+        $this->staffPassword = '';
+        $this->staffRole = $staff->staff_role;
+        $this->staffBranchId = $staff->clinic_branch_id ? (string) $staff->clinic_branch_id : '';
+        $this->staffPermissions = is_array($staff->permissions)
+            ? $staff->permissions
+            : (ClinicStaff::DEFAULT_PERMISSIONS[$staff->staff_role] ?? []);
+    }
+
+    public function resetStaffForm(): void
+    {
+        $this->editingStaffId = null;
+        $this->reset(['staffName', 'staffEmail', 'staffPassword', 'staffBranchId']);
+        $this->staffRole = 'receptionist';
+        $this->staffPermissions = ClinicStaff::DEFAULT_PERMISSIONS['receptionist'];
+    }
+
+    public function toggleStaffStatus(int $staffId): void
+    {
+        if (!$this->canDo('manage_staff')) {
+            abort(403);
+        }
+
+        $staff = ClinicStaff::with('user')
+            ->where('id', $staffId)
+            ->where('doctor_id', $this->doctor->id)
+            ->firstOrFail();
+
+        $newActive = !$staff->is_active;
+
+        DB::transaction(function () use ($staff, $newActive) {
+            $staff->update(['is_active' => $newActive]);
+            $staff->user->update(['is_suspended' => !$newActive]);
+        });
+
+        $this->flashMessage = "Staff member '{$staff->user->name}' is now " . ($newActive ? 'active' : 'suspended') . '.';
+    }
+
+    public function saveClinicSettings(): void
+    {
+        if (!$this->isOwnerDoctor() && !$this->canDo('manage_branch')) {
+            abort(403, 'You do not have permission to update clinic settings.');
+        }
+
+        $validated = $this->validate([
+            'clinicSlotDuration' => 'required|integer|in:15,20,30,45,60',
+            'clinicBreakStart' => 'nullable|string|max:10',
+            'clinicBreakEnd' => 'nullable|string|max:10',
+            'clinicMaxDaily' => 'nullable|integer|min:1|max:200',
+            'clinicBookingInstructions' => 'nullable|string|max:1500',
+            'phone' => 'required|string|min:7|max:30',
+            'whatsapp' => 'nullable|string|max:30',
+            'clinic_address' => 'required|string|min:5|max:255',
+        ]);
+
+        $this->doctor->update([
+            'default_slot_duration' => (int) $validated['clinicSlotDuration'],
+            'break_start' => $validated['clinicBreakStart'] ?: null,
+            'break_end' => $validated['clinicBreakEnd'] ?: null,
+            'max_daily_appointments' => !empty($validated['clinicMaxDaily']) ? (int) $validated['clinicMaxDaily'] : null,
+            'booking_instructions' => !empty($validated['clinicBookingInstructions']) ? trim($validated['clinicBookingInstructions']) : null,
+            'phone' => trim($validated['phone']),
+            'whatsapp' => !empty($validated['whatsapp']) ? trim($validated['whatsapp']) : null,
+            'clinic_address' => trim($validated['clinic_address']),
+        ]);
+
+        $this->doctor->refresh();
+        $this->flashMessage = 'Clinic settings updated.';
     }
 
     public function reopenOnboarding(): void
@@ -1397,6 +2088,105 @@ class DoctorDashboard extends Component
             ->limit(30)
             ->get();
 
+        $isOwnerDoctor = $this->isOwnerDoctor();
+        $subscriptionService = app(SubscriptionService::class);
+        $canMultiBranch = $subscriptionService->canAccessFeature($this->doctor, 'multi_branch');
+        $canClinicStaff = $subscriptionService->canAccessFeature($this->doctor, 'clinic_staff');
+
+        $branches = ClinicBranch::where('doctor_id', $this->doctor->id)
+            ->orderByDesc('is_active')
+            ->orderBy('name')
+            ->get();
+
+        $staffMembers = ($isOwnerDoctor || $this->canDo('manage_staff'))
+            ? ClinicStaff::with(['user', 'branch'])
+                ->where('doctor_id', $this->doctor->id)
+                ->orderByDesc('id')
+                ->get()
+            : collect();
+
+        // Daily Practice Dashboard
+        $dailyTargetDate = $this->dailyDateFilter ?: $today;
+        $dailyApptQuery = $this->doctor->appointments()
+            ->with('branch')
+            ->whereDate('preferred_date', $dailyTargetDate);
+
+        $effectiveBranchFilter = ($this->staffMember && $this->staffMember->clinic_branch_id)
+            ? (string) $this->staffMember->clinic_branch_id
+            : $this->dailyBranchFilter;
+
+        if ($effectiveBranchFilter !== '') {
+            $dailyApptQuery->where('clinic_branch_id', (int) $effectiveBranchFilter);
+        }
+
+        $dailyAppointments = $dailyApptQuery->orderBy('slot_start_time')->get();
+
+        $dailyStats = [
+            'todays_appointments' => $dailyAppointments->count(),
+            'waiting_patients' => $dailyAppointments->where('status', 'confirmed')->whereNull('checked_in_at')->count(),
+            'checked_in_patients' => $dailyAppointments->whereNotNull('checked_in_at')->where('status', '!=', 'completed')->count(),
+            'completed_consultations' => $dailyAppointments->where('status', 'completed')->count(),
+            'cancelled_appointments' => $dailyAppointments->where('status', 'cancelled')->count(),
+            'upcoming_follow_ups' => $upcomingFollowUps->count(),
+            'todays_collections' => round((float) ClinicPayment::where('doctor_id', $this->doctor->id)
+                ->where('status', '!=', 'refunded')
+                ->whereDate('payment_date', $dailyTargetDate)
+                ->sum('amount_paid'), 2),
+            'pending_patient_payments' => $financeSummary['pending_balances'],
+        ];
+
+        $staffBookAvailableSlots = ($this->canDo('create_booking') && $this->staffBookDate !== '')
+            ? (app(AppointmentSlotService::class)->getSlotsForDate($this->doctor, $this->staffBookDate)['available'] ?? [])
+            : [];
+
+        // Chronological Patient Visit Timeline (strictly owner doctor only)
+        $patientVisitTimeline = collect();
+        if ($isOwnerDoctor && $selectedPatientAppointment) {
+            foreach ($selectedPatientAppointments as $sa) {
+                $patientVisitTimeline->push([
+                    'date' => $sa->preferred_date?->format('Y-m-d') ?? '',
+                    'type' => 'Appointment',
+                    'title' => 'Appointment (' . ucfirst($sa->status) . ')' . ($sa->branch ? ' — ' . $sa->branch->name : ''),
+                    'detail' => trim(($sa->preferred_time ?? '') . ($sa->checked_in_at ? ' • Checked in ' . $sa->checked_in_at->format('h:i A') : '')),
+                ]);
+            }
+            foreach ($selectedPatientConsultations as $sc) {
+                $patientVisitTimeline->push([
+                    'date' => $sc->consultation_date?->format('Y-m-d') ?? '',
+                    'type' => 'Consultation',
+                    'title' => 'Consultation #' . $sc->id,
+                    'detail' => \Illuminate\Support\Str::limit($sc->presenting_complaints, 100)
+                        . ($sc->follow_up_date ? ' • Follow-up: ' . $sc->follow_up_date->format('M d, Y') : ''),
+                ]);
+            }
+            foreach ($selectedPatientPrescriptions as $sp) {
+                $patientVisitTimeline->push([
+                    'date' => $sp->prescription_date?->format('Y-m-d') ?? '',
+                    'type' => 'Prescription',
+                    'title' => 'Prescription #' . $sp->id . ' (' . count($sp->items ?? []) . ' remedies)',
+                    'detail' => collect($sp->items ?? [])->pluck('medicine')->filter()->implode(', '),
+                ]);
+            }
+            $patientPayments = ClinicPayment::where('doctor_id', $this->doctor->id)
+                ->where(function ($q) use ($selectedPatientAppointment) {
+                    if ($selectedPatientAppointment->user_id) {
+                        $q->where('patient_user_id', $selectedPatientAppointment->user_id);
+                    } else {
+                        $q->where('patient_name', $selectedPatientAppointment->patient_name);
+                    }
+                })
+                ->get();
+            foreach ($patientPayments as $pp) {
+                $patientVisitTimeline->push([
+                    'date' => $pp->payment_date?->format('Y-m-d') ?? '',
+                    'type' => 'Payment',
+                    'title' => "Receipt {$pp->receipt_number} (" . str_replace('_', ' ', ucfirst($pp->status)) . ')',
+                    'detail' => 'Fee: PKR ' . number_format((float) $pp->total_fee, 0) . ' • Paid: PKR ' . number_format((float) $pp->amount_paid, 0),
+                ]);
+            }
+            $patientVisitTimeline = $patientVisitTimeline->sortByDesc('date')->values();
+        }
+
         return view('livewire.doctor-dashboard', compact(
             'appointments',
             'todayCount',
@@ -1429,7 +2219,16 @@ class DoctorDashboard extends Component
             'clinicPayments',
             'clinicExpenses',
             'financeReport',
-            'doctorAppointmentsForBilling'
+            'doctorAppointmentsForBilling',
+            'isOwnerDoctor',
+            'canMultiBranch',
+            'canClinicStaff',
+            'branches',
+            'staffMembers',
+            'dailyStats',
+            'dailyAppointments',
+            'staffBookAvailableSlots',
+            'patientVisitTimeline'
         ));
     }
 }

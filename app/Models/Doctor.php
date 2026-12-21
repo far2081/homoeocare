@@ -25,6 +25,11 @@ class Doctor extends Model
         'bio',
         'consultation_availability',
         'consultation_fee',
+        'default_slot_duration',
+        'break_start',
+        'break_end',
+        'max_daily_appointments',
+        'booking_instructions',
         'experience_years',
         'application_status',
         'nch_verification_status',
@@ -52,6 +57,16 @@ class Doctor extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function branches(): HasMany
+    {
+        return $this->hasMany(ClinicBranch::class);
+    }
+
+    public function staff(): HasMany
+    {
+        return $this->hasMany(ClinicStaff::class);
     }
 
     public function appointments(): HasMany

@@ -19,7 +19,7 @@ class DoctorLogin extends Component
 
     public function mount(): void
     {
-        if (Auth::check() && Auth::user()->role === 'doctor') {
+        if (Auth::check() && in_array(Auth::user()->role, ['doctor', 'staff'], true) && !Auth::user()->is_suspended) {
             $this->redirectRoute('doctor.dashboard', navigate: false);
         }
     }
@@ -40,8 +40,17 @@ class DoctorLogin extends Component
         }
 
         if (Auth::attempt(['email' => $this->email, 'password' => $this->password])) {
-            if (Auth::user()->role !== 'doctor' || Auth::user()->is_suspended) {
-                $suspended = Auth::user()->is_suspended;
+            $user = Auth::user();
+            $isAllowedDoctor = $user->role === 'doctor' && !$user->is_suspended;
+            $isAllowedStaff = $user->role === 'staff'
+                && !$user->is_suspended
+                && $user->clinicStaff
+                && $user->clinicStaff->is_active
+                && $user->clinicStaff->doctor
+                && !($user->clinicStaff->doctor->user && $user->clinicStaff->doctor->user->is_suspended);
+
+            if (!$isAllowedDoctor && !$isAllowedStaff) {
+                $suspended = $user->is_suspended || ($user->role === 'staff' && $user->clinicStaff && !$user->clinicStaff->is_active);
                 Auth::logout();
                 RateLimiter::hit($throttleKey, 60);
                 $this->errorMessage = $suspended

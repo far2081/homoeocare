@@ -18,8 +18,11 @@ class ReceiptPrintController extends Controller
 
         $isOwningDoctor = $user->role === 'doctor' && $user->doctor?->id === $payment->doctor_id;
         $isOwningPatient = $user->role === 'patient' && $payment->patient_user_id === $user->id;
+        $isAuthorizedStaff = $user->role === 'staff'
+            && $user->clinicStaff?->doctor_id === $payment->doctor_id
+            && $user->clinicStaff->hasPermission('print_receipt');
 
-        if (!$isOwningDoctor && !$isOwningPatient) {
+        if (!$isOwningDoctor && !$isOwningPatient && !$isAuthorizedStaff) {
             abort(403, 'Unauthorized access to payment receipt.');
         }
 

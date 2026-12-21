@@ -141,30 +141,50 @@
 
     {{-- Tabs --}}
     <div class="flex flex-wrap gap-2 border-b border-[#123F3B]/10 pb-3">
+        <button type="button" wire:click="$set('activeTab', 'daily')" class="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer {{ $activeTab === 'daily' ? 'bg-[#123F3B] text-white' : 'bg-white text-[#123F3B] border border-[#123F3B]/15' }}">
+            Daily Practice
+        </button>
         <button type="button" wire:click="$set('activeTab', 'appointments')" class="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer {{ $activeTab === 'appointments' ? 'bg-[#123F3B] text-white' : 'bg-white text-[#123F3B] border border-[#123F3B]/15' }}">
             Schedule & Appointments ({{ $appointments->count() }})
         </button>
-        <button type="button" wire:click="$set('activeTab', 'patients')" class="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer {{ $activeTab === 'patients' ? 'bg-[#123F3B] text-white' : 'bg-white text-[#123F3B] border border-[#123F3B]/15' }}">
-            Patients & Cases ({{ $doctorPatients->count() }})
-        </button>
-        <button type="button" wire:click="$set('activeTab', 'availability')" class="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer {{ $activeTab === 'availability' ? 'bg-[#123F3B] text-white' : 'bg-white text-[#123F3B] border border-[#123F3B]/15' }}">
-            Availability & Holidays
-        </button>
-        <button type="button" wire:click="$set('activeTab', 'profile')" class="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer {{ $activeTab === 'profile' ? 'bg-[#123F3B] text-white' : 'bg-white text-[#123F3B] border border-[#123F3B]/15' }}">
-            Edit Practice Profile
-        </button>
-        <button type="button" wire:click="$set('activeTab', 'verification')" class="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer {{ $activeTab === 'verification' ? 'bg-[#123F3B] text-white' : 'bg-white text-[#123F3B] border border-[#123F3B]/15' }}">
-            NCH Verification
-        </button>
-        <button type="button" wire:click="$set('activeTab', 'reviews')" class="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer {{ $activeTab === 'reviews' ? 'bg-[#123F3B] text-white' : 'bg-white text-[#123F3B] border border-[#123F3B]/15' }}">
-            Reviews ({{ $totalReviews }})
-        </button>
-        <button type="button" wire:click="$set('activeTab', 'subscription')" class="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer {{ $activeTab === 'subscription' ? 'bg-[#123F3B] text-white' : 'bg-white text-[#123F3B] border border-[#123F3B]/15' }}">
-            Subscription
-        </button>
-        <button type="button" wire:click="$set('activeTab', 'finance')" class="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer {{ $activeTab === 'finance' ? 'bg-[#123F3B] text-white' : 'bg-white text-[#123F3B] border border-[#123F3B]/15' }}">
-            Clinic Finance
-        </button>
+        @if($isOwnerDoctor)
+            <button type="button" wire:click="$set('activeTab', 'patients')" class="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer {{ $activeTab === 'patients' ? 'bg-[#123F3B] text-white' : 'bg-white text-[#123F3B] border border-[#123F3B]/15' }}">
+                Patients & Cases ({{ $doctorPatients->count() }})
+            </button>
+            <button type="button" wire:click="$set('activeTab', 'availability')" class="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer {{ $activeTab === 'availability' ? 'bg-[#123F3B] text-white' : 'bg-white text-[#123F3B] border border-[#123F3B]/15' }}">
+                Availability & Holidays
+            </button>
+            <button type="button" wire:click="$set('activeTab', 'profile')" class="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer {{ $activeTab === 'profile' ? 'bg-[#123F3B] text-white' : 'bg-white text-[#123F3B] border border-[#123F3B]/15' }}">
+                Edit Practice Profile
+            </button>
+            <button type="button" wire:click="$set('activeTab', 'verification')" class="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer {{ $activeTab === 'verification' ? 'bg-[#123F3B] text-white' : 'bg-white text-[#123F3B] border border-[#123F3B]/15' }}">
+                NCH Verification
+            </button>
+            <button type="button" wire:click="$set('activeTab', 'reviews')" class="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer {{ $activeTab === 'reviews' ? 'bg-[#123F3B] text-white' : 'bg-white text-[#123F3B] border border-[#123F3B]/15' }}">
+                Reviews ({{ $totalReviews }})
+            </button>
+            <button type="button" wire:click="$set('activeTab', 'subscription')" class="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer {{ $activeTab === 'subscription' ? 'bg-[#123F3B] text-white' : 'bg-white text-[#123F3B] border border-[#123F3B]/15' }}">
+                Subscription
+            </button>
+        @endif
+        @if($isOwnerDoctor || $this->canDo('record_payment'))
+            <button type="button" wire:click="$set('activeTab', 'finance')" class="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer {{ $activeTab === 'finance' ? 'bg-[#123F3B] text-white' : 'bg-white text-[#123F3B] border border-[#123F3B]/15' }}">
+                Clinic Finance
+            </button>
+        @endif
+        @if($isOwnerDoctor || $this->canDo('manage_branch'))
+            <button type="button" wire:click="$set('activeTab', 'branches')" class="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer {{ $activeTab === 'branches' ? 'bg-[#123F3B] text-white' : 'bg-white text-[#123F3B] border border-[#123F3B]/15' }}">
+                Branches ({{ $branches->count() }})
+            </button>
+            <button type="button" wire:click="$set('activeTab', 'settings')" class="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer {{ $activeTab === 'settings' ? 'bg-[#123F3B] text-white' : 'bg-white text-[#123F3B] border border-[#123F3B]/15' }}">
+                Clinic Settings
+            </button>
+        @endif
+        @if($isOwnerDoctor || $this->canDo('manage_staff'))
+            <button type="button" wire:click="$set('activeTab', 'staff')" class="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer {{ $activeTab === 'staff' ? 'bg-[#123F3B] text-white' : 'bg-white text-[#123F3B] border border-[#123F3B]/15' }}">
+                Staff ({{ $staffMembers->count() }})
+            </button>
+        @endif
     </div>
 
     @if($activeTab === 'appointments')
@@ -373,35 +393,83 @@
                                 </div>
                             </form>
 
-                            {{-- Doctor-Controlled Prescription Form --}}
+                            {{-- Doctor-Controlled Multi-Medicine Prescription Form --}}
                             <form wire:submit="savePrescription" class="space-y-3 bg-[#F7F5EF]/50 p-4 rounded-2xl border border-[#123F3B]/10">
-                                <h3 class="text-sm font-bold text-[#123F3B]">Issue Prescription (Doctor-Entered)</h3>
-                                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                                    <div>
-                                        <label class="block text-xs font-semibold text-[#123F3B] mb-1">Medicine Name *</label>
-                                        <input type="text" wire:model="rxMedicine" placeholder="Enter remedy name" class="w-full rounded-xl border border-[#123F3B]/20 bg-white px-3 py-2 text-xs">
-                                        @error('rxMedicine') <span class="text-xs text-red-600">{{ $message }}</span> @enderror
-                                    </div>
-                                    <div>
-                                        <label class="block text-xs font-semibold text-[#123F3B] mb-1">Potency / Details</label>
-                                        <input type="text" wire:model="rxPotency" placeholder="e.g. 30C / 200C" class="w-full rounded-xl border border-[#123F3B]/20 bg-white px-3 py-2 text-xs">
-                                    </div>
-                                    <div>
-                                        <label class="block text-xs font-semibold text-[#123F3B] mb-1">Dosage *</label>
-                                        <input type="text" wire:model="rxDosage" placeholder="e.g. 5 drops twice daily" class="w-full rounded-xl border border-[#123F3B]/20 bg-white px-3 py-2 text-xs">
-                                        @error('rxDosage') <span class="text-xs text-red-600">{{ $message }}</span> @enderror
-                                    </div>
+                                <div class="flex items-center justify-between gap-2">
+                                    <h3 class="text-sm font-bold text-[#123F3B]">
+                                        {{ $editingPrescriptionId ? "Edit Prescription #{$editingPrescriptionId}" : 'Issue Prescription (Multi-Medicine, Doctor-Entered)' }}
+                                    </h3>
+                                    <button type="button" wire:click="addRxRow" class="px-3 py-1 rounded-lg bg-[#123F3B] text-white text-[11px] font-semibold cursor-pointer">
+                                        + Add Medicine
+                                    </button>
                                 </div>
-                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                    <input type="text" wire:model="rxInstructions" placeholder="Instructions (optional)" class="w-full rounded-xl border border-[#123F3B]/20 bg-white px-3 py-2 text-xs">
+
+                                <div class="space-y-3">
+                                    @foreach($rxItems as $idx => $item)
+                                        <div class="p-3 rounded-xl bg-white border border-[#123F3B]/10 space-y-2">
+                                            <div class="flex items-center justify-between">
+                                                <span class="text-[11px] font-bold text-[#16766D]">Medicine #{{ $idx + 1 }}</span>
+                                                @if(count($rxItems) > 1)
+                                                    <button type="button" wire:click="removeRxRow({{ $idx }})" class="text-[11px] font-semibold text-red-600 underline cursor-pointer">Remove</button>
+                                                @endif
+                                            </div>
+                                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                                                <div>
+                                                    <input type="text" wire:model="rxItems.{{ $idx }}.medicine" placeholder="Medicine / Remedy *" class="w-full rounded-xl border border-[#123F3B]/20 bg-white px-3 py-2 text-xs">
+                                                    @error("rxItems.{$idx}.medicine") <span class="text-[11px] text-red-600">{{ $message }}</span> @enderror
+                                                </div>
+                                                <div>
+                                                    <input type="text" wire:model="rxItems.{{ $idx }}.potency" placeholder="Potency / Strength (e.g. 30C)" class="w-full rounded-xl border border-[#123F3B]/20 bg-white px-3 py-2 text-xs">
+                                                </div>
+                                                <div>
+                                                    <input type="text" wire:model="rxItems.{{ $idx }}.dosage" placeholder="Dosage * (e.g. 5 drops)" class="w-full rounded-xl border border-[#123F3B]/20 bg-white px-3 py-2 text-xs">
+                                                    @error("rxItems.{$idx}.dosage") <span class="text-[11px] text-red-600">{{ $message }}</span> @enderror
+                                                </div>
+                                            </div>
+                                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                                                <input type="text" wire:model="rxItems.{{ $idx }}.frequency" placeholder="Frequency (e.g. 3x daily)" class="w-full rounded-xl border border-[#123F3B]/20 bg-white px-3 py-2 text-xs">
+                                                <input type="text" wire:model="rxItems.{{ $idx }}.duration" placeholder="Duration (e.g. 14 days)" class="w-full rounded-xl border border-[#123F3B]/20 bg-white px-3 py-2 text-xs">
+                                                <input type="text" wire:model="rxItems.{{ $idx }}.instructions" placeholder="Instructions (optional)" class="w-full rounded-xl border border-[#123F3B]/20 bg-white px-3 py-2 text-xs">
+                                            </div>
+                                        </div>
+                                    @endforeach
+                                </div>
+
+                                <div>
                                     <input type="text" wire:model="rxNotes" placeholder="Additional doctor notes (optional)" class="w-full rounded-xl border border-[#123F3B]/20 bg-white px-3 py-2 text-xs">
                                 </div>
-                                <div class="flex justify-end">
+                                <div class="flex justify-end gap-2">
+                                    @if($editingPrescriptionId)
+                                        <button type="button" wire:click="cancelEditPrescription" class="px-4 py-2 rounded-xl border border-[#123F3B]/20 text-xs font-semibold text-[#123F3B] cursor-pointer">
+                                            Cancel Edit
+                                        </button>
+                                    @endif
                                     <button type="submit" class="px-4 py-2 rounded-xl bg-[#16766D] text-white text-xs font-semibold hover:bg-[#123F3B] cursor-pointer">
-                                        Save Prescription
+                                        {{ $editingPrescriptionId ? 'Update Prescription' : 'Save Prescription' }}
                                     </button>
                                 </div>
                             </form>
+
+                            {{-- Chronological Visit Timeline --}}
+                            @if($patientVisitTimeline->isNotEmpty())
+                                <div class="space-y-2">
+                                    <h3 class="text-xs font-bold uppercase tracking-wider text-[#16766D]">Chronological Visit Timeline</h3>
+                                    <div class="space-y-2 max-h-64 overflow-y-auto pr-1">
+                                        @foreach($patientVisitTimeline as $ev)
+                                            <div class="p-3 rounded-xl bg-[#F7F5EF]/60 border border-[#123F3B]/10 text-xs flex items-start justify-between gap-3">
+                                                <div>
+                                                    <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#123F3B] text-white mr-1.5">{{ $ev['type'] }}</span>
+                                                    <strong class="text-[#123F3B]">{{ $ev['title'] }}</strong>
+                                                    @if($ev['detail'])
+                                                        <p class="text-[#263632]/75 mt-1">{{ $ev['detail'] }}</p>
+                                                    @endif
+                                                </div>
+                                                <span class="text-[11px] font-mono text-[#263632]/70 whitespace-nowrap">{{ $ev['date'] }}</span>
+                                            </div>
+                                        @endforeach
+                                    </div>
+                                </div>
+                            @endif
 
                             {{-- Consultation History --}}
                             <div class="space-y-2">
@@ -436,9 +504,12 @@
                                     <div class="flex items-center justify-between p-3 rounded-xl border border-[#123F3B]/10 text-xs">
                                         <div>
                                             <span class="font-bold text-[#123F3B]">Rx #{{ $rx->id }}</span> &bull; {{ $rx->prescription_date->format('M d, Y') }}
-                                            <span class="text-[#263632]/75 ml-1">({{ $rx->items[0]['medicine'] ?? 'Prescription' }})</span>
+                                            <span class="text-[#263632]/75 ml-1">({{ collect($rx->items ?? [])->pluck('medicine')->filter()->implode(', ') ?: 'Prescription' }})</span>
                                         </div>
-                                        <a href="{{ route('prescriptions.print', $rx) }}" target="_blank" class="px-3 py-1 rounded-lg bg-[#F7F5EF] text-[#123F3B] font-semibold hover:bg-[#123F3B] hover:text-white">Print</a>
+                                        <div class="flex items-center gap-2">
+                                            <button type="button" wire:click="editPrescription({{ $rx->id }})" class="px-3 py-1 rounded-lg bg-[#16766D]/10 text-[#16766D] font-semibold cursor-pointer">Edit</button>
+                                            <a href="{{ route('prescriptions.print', $rx) }}" target="_blank" class="px-3 py-1 rounded-lg bg-[#F7F5EF] text-[#123F3B] font-semibold hover:bg-[#123F3B] hover:text-white">Print</a>
+                                        </div>
                                     </div>
                                 @empty
                                     <p class="text-xs text-[#263632]/65">No prescriptions issued yet.</p>
@@ -1309,5 +1380,399 @@
                 </div>
             </div>
         </div>
+    @elseif($activeTab === 'daily')
+        <div class="space-y-6">
+            {{-- Daily Practice Filters --}}
+            <div class="bg-white rounded-3xl p-5 border border-[#123F3B]/10 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                    <h2 class="text-lg font-bold text-[#123F3B]">Daily Practice Overview</h2>
+                    <p class="text-xs text-[#263632]/70">Track waiting, checked-in, completed visits, follow-ups, and collections by date and branch.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <input type="date" wire:model.live="dailyDateFilter" class="px-3 py-1.5 rounded-xl border border-[#123F3B]/20 text-xs">
+                    @if(!$staffMember || !$staffMember->clinic_branch_id)
+                        <select wire:model.live="dailyBranchFilter" class="px-3 py-1.5 rounded-xl border border-[#123F3B]/20 text-xs bg-white">
+                            <option value="">All Branches</option>
+                            @foreach($branches as $b)
+                                <option value="{{ $b->id }}">{{ $b->name }} ({{ $b->city }})</option>
+                            @endforeach
+                        </select>
+                    @endif
+                </div>
+            </div>
+
+            {{-- Daily Practice KPIs --}}
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div class="bg-white rounded-2xl p-4 border border-[#123F3B]/10 shadow-sm">
+                    <span class="text-xs text-[#263632]/65">Appointments</span>
+                    <p class="text-xl font-bold text-[#123F3B] mt-1">{{ $dailyStats['todays_appointments'] }}</p>
+                </div>
+                <div class="bg-white rounded-2xl p-4 border border-amber-200 shadow-sm">
+                    <span class="text-xs text-amber-800">Waiting Patients</span>
+                    <p class="text-xl font-bold text-amber-700 mt-1">{{ $dailyStats['waiting_patients'] }}</p>
+                </div>
+                <div class="bg-white rounded-2xl p-4 border border-[#16766D]/25 shadow-sm">
+                    <span class="text-xs text-[#16766D]">Checked-In Patients</span>
+                    <p class="text-xl font-bold text-[#16766D] mt-1">{{ $dailyStats['checked_in_patients'] }}</p>
+                </div>
+                <div class="bg-white rounded-2xl p-4 border border-[#123F3B]/10 shadow-sm">
+                    <span class="text-xs text-[#263632]/65">Completed Consultations</span>
+                    <p class="text-xl font-bold text-[#123F3B] mt-1">{{ $dailyStats['completed_consultations'] }}</p>
+                </div>
+                <div class="bg-white rounded-2xl p-4 border border-red-200 shadow-sm">
+                    <span class="text-xs text-red-700">Cancelled</span>
+                    <p class="text-xl font-bold text-red-700 mt-1">{{ $dailyStats['cancelled_appointments'] }}</p>
+                </div>
+                <div class="bg-white rounded-2xl p-4 border border-[#123F3B]/10 shadow-sm">
+                    <span class="text-xs text-[#263632]/65">Upcoming Follow-Ups</span>
+                    <p class="text-xl font-bold text-[#123F3B] mt-1">{{ $dailyStats['upcoming_follow_ups'] }}</p>
+                </div>
+                <div class="bg-white rounded-2xl p-4 border border-[#16766D]/25 shadow-sm">
+                    <span class="text-xs text-[#16766D]">Collections (Selected Day)</span>
+                    <p class="text-xl font-bold text-[#16766D] mt-1">PKR {{ number_format($dailyStats['todays_collections'], 0) }}</p>
+                </div>
+                <div class="bg-white rounded-2xl p-4 border border-amber-200 shadow-sm">
+                    <span class="text-xs text-amber-800">Pending Patient Payments</span>
+                    <p class="text-xl font-bold text-amber-700 mt-1">PKR {{ number_format($dailyStats['pending_patient_payments'], 0) }}</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                {{-- Daily Queue & Check-In --}}
+                <div class="lg:col-span-7 bg-white rounded-3xl border border-[#123F3B]/10 shadow-sm overflow-hidden">
+                    <div class="px-6 py-4 border-b border-[#123F3B]/10">
+                        <h3 class="text-base font-bold text-[#123F3B]">Daily Patient Queue & Check-In</h3>
+                    </div>
+                    <div class="divide-y divide-[#123F3B]/10 text-xs">
+                        @forelse($dailyAppointments as $da)
+                            <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <div>
+                                    <div class="font-bold text-[#123F3B]">{{ $da->patient_name }}</div>
+                                    <div class="text-[#263632]/70">
+                                        {{ $da->preferred_time ?: '—' }}
+                                        @if($da->branch) &bull; {{ $da->branch->name }} @endif
+                                        @if($this->canDo('view_contacts')) &bull; {{ $da->patient_phone }} @endif
+                                    </div>
+                                    @if($da->checked_in_at)
+                                        <span class="inline-block mt-1 px-2 py-0.5 rounded-full bg-[#16766D]/15 text-[#16766D] font-semibold">Checked in {{ $da->checked_in_at->format('h:i A') }}</span>
+                                    @endif
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <span class="px-2.5 py-1 rounded-full font-semibold bg-[#F7F5EF] text-[#123F3B]">{{ ucfirst($da->status) }}</span>
+                                    @if($this->canDo('checkin_patient') && in_array($da->status, ['requested', 'confirmed'], true) && !$da->checked_in_at)
+                                        <button type="button" wire:click="checkInAppointment({{ $da->id }})" class="px-3 py-1.5 rounded-xl bg-[#16766D] text-white font-semibold cursor-pointer">
+                                            Check In
+                                        </button>
+                                    @endif
+                                </div>
+                            </div>
+                        @empty
+                            <div class="p-8 text-center text-[#263632]/65">No appointments scheduled for {{ $dailyDateFilter }}.</div>
+                        @endforelse
+                    </div>
+                </div>
+
+                {{-- Receptionist / Staff Quick Booking --}}
+                @if($this->canDo('create_booking'))
+                    <form wire:submit="createStaffBooking" class="lg:col-span-5 bg-white rounded-3xl p-6 border border-[#123F3B]/10 shadow-sm space-y-3">
+                        <h3 class="text-base font-bold text-[#123F3B]">Register Walk-In / Phone Booking</h3>
+                        <p class="text-xs text-[#263632]/70">Uses the clinic's live slot availability and double-booking protection.</p>
+                        <div>
+                            <label class="block text-xs font-semibold text-[#123F3B] mb-1">Patient Name *</label>
+                            <input type="text" wire:model="staffBookPatientName" class="w-full px-3 py-2 rounded-xl border border-[#123F3B]/20 text-xs">
+                            @error('staffBookPatientName') <span class="text-xs text-red-600">{{ $message }}</span> @enderror
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-xs font-semibold text-[#123F3B] mb-1">Phone *</label>
+                                <input type="text" wire:model="staffBookPatientPhone" class="w-full px-3 py-2 rounded-xl border border-[#123F3B]/20 text-xs">
+                                @error('staffBookPatientPhone') <span class="text-xs text-red-600">{{ $message }}</span> @enderror
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-[#123F3B] mb-1">Email (Optional)</label>
+                                <input type="email" wire:model="staffBookPatientEmail" class="w-full px-3 py-2 rounded-xl border border-[#123F3B]/20 text-xs">
+                            </div>
+                        </div>
+                        @if($branches->isNotEmpty() && (!$staffMember || !$staffMember->clinic_branch_id))
+                            <div>
+                                <label class="block text-xs font-semibold text-[#123F3B] mb-1">Clinic Branch</label>
+                                <select wire:model="staffBookBranchId" class="w-full px-3 py-2 rounded-xl border border-[#123F3B]/20 text-xs bg-white">
+                                    <option value="">Main Clinic</option>
+                                    @foreach($branches->where('is_active', true) as $b)
+                                        <option value="{{ $b->id }}">{{ $b->name }} ({{ $b->city }})</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        @endif
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-xs font-semibold text-[#123F3B] mb-1">Date *</label>
+                                <input type="date" wire:model.live="staffBookDate" class="w-full px-3 py-2 rounded-xl border border-[#123F3B]/20 text-xs">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-[#123F3B] mb-1">Available Slot *</label>
+                                <select wire:model="staffBookSlotStart" class="w-full px-3 py-2 rounded-xl border border-[#123F3B]/20 text-xs bg-white">
+                                    <option value="">Select slot</option>
+                                    @foreach($staffBookAvailableSlots as $slot)
+                                        <option value="{{ $slot['start'] }}">{{ $slot['label'] }}</option>
+                                    @endforeach
+                                </select>
+                                @error('staffBookSlotStart') <span class="text-xs text-red-600">{{ $message }}</span> @enderror
+                            </div>
+                        </div>
+                        <button type="submit" class="w-full py-2.5 rounded-xl bg-[#16766D] text-white text-xs font-semibold hover:bg-[#123F3B] cursor-pointer">
+                            Confirm Booking
+                        </button>
+                    </form>
+                @endif
+            </div>
+        </div>
+    @elseif($activeTab === 'branches')
+        <div class="space-y-6">
+            @if(!$canMultiBranch)
+                <div class="bg-amber-50 border border-amber-200 rounded-2xl p-5 text-xs text-amber-900">
+                    <strong>Subscription Upgrade Required:</strong> Multi-Branch Management is gated on your current plan. Visit the Subscription tab to upgrade.
+                </div>
+            @endif
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <form wire:submit="saveBranch" class="lg:col-span-5 bg-white rounded-3xl p-6 border border-[#123F3B]/10 shadow-sm space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-base font-bold text-[#123F3B]">{{ $editingBranchId ? 'Edit Clinic Branch' : 'Add Clinic Branch' }}</h3>
+                        @if($editingBranchId)
+                            <button type="button" wire:click="resetBranchForm" class="text-xs underline text-[#16766D] cursor-pointer">Cancel</button>
+                        @endif
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-[#123F3B] mb-1">Branch / Clinic Name *</label>
+                        <input type="text" wire:model="branchName" class="w-full px-3 py-2 rounded-xl border border-[#123F3B]/20 text-xs">
+                        @error('branchName') <span class="text-xs text-red-600">{{ $message }}</span> @enderror
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-xs font-semibold text-[#123F3B] mb-1">City *</label>
+                            <select wire:model="branchCity" class="w-full px-3 py-2 rounded-xl border border-[#123F3B]/20 text-xs bg-white">
+                                @foreach($cities as $c)
+                                    <option value="{{ $c }}">{{ $c }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-[#123F3B] mb-1">Contact Number *</label>
+                            <input type="text" wire:model="branchContact" class="w-full px-3 py-2 rounded-xl border border-[#123F3B]/20 text-xs">
+                            @error('branchContact') <span class="text-xs text-red-600">{{ $message }}</span> @enderror
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-[#123F3B] mb-1">Address *</label>
+                        <input type="text" wire:model="branchAddress" class="w-full px-3 py-2 rounded-xl border border-[#123F3B]/20 text-xs">
+                        @error('branchAddress') <span class="text-xs text-red-600">{{ $message }}</span> @enderror
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-[#123F3B] mb-1">Working Days *</label>
+                        <div class="flex flex-wrap gap-2">
+                            @foreach(\App\Models\ClinicBranch::DAYS as $day)
+                                <label class="inline-flex items-center gap-1 text-xs">
+                                    <input type="checkbox" wire:model="branchWorkingDays" value="{{ $day }}" class="rounded text-[#16766D]">
+                                    {{ substr($day, 0, 3) }}
+                                </label>
+                            @endforeach
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-xs font-semibold text-[#123F3B] mb-1">Opening Time *</label>
+                            <input type="time" wire:model="branchOpeningTime" class="w-full px-3 py-2 rounded-xl border border-[#123F3B]/20 text-xs">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-[#123F3B] mb-1">Closing Time *</label>
+                            <input type="time" wire:model="branchClosingTime" class="w-full px-3 py-2 rounded-xl border border-[#123F3B]/20 text-xs">
+                            @error('branchClosingTime') <span class="text-xs text-red-600">{{ $message }}</span> @enderror
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-xs font-semibold text-[#123F3B] mb-1">Break Start</label>
+                            <input type="time" wire:model="branchBreakStart" class="w-full px-3 py-2 rounded-xl border border-[#123F3B]/20 text-xs">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-[#123F3B] mb-1">Break End</label>
+                            <input type="time" wire:model="branchBreakEnd" class="w-full px-3 py-2 rounded-xl border border-[#123F3B]/20 text-xs">
+                        </div>
+                    </div>
+                    <button type="submit" class="w-full py-2.5 rounded-xl bg-[#123F3B] text-white text-xs font-semibold hover:bg-[#16766D] cursor-pointer">
+                        {{ $editingBranchId ? 'Update Branch' : 'Create Branch' }}
+                    </button>
+                </form>
+
+                <div class="lg:col-span-7 bg-white rounded-3xl border border-[#123F3B]/10 shadow-sm overflow-hidden">
+                    <div class="px-6 py-4 border-b border-[#123F3B]/10">
+                        <h3 class="text-base font-bold text-[#123F3B]">Clinic Branches</h3>
+                    </div>
+                    <div class="divide-y divide-[#123F3B]/10 text-xs">
+                        @forelse($branches as $b)
+                            <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <div>
+                                    <div class="font-bold text-[#123F3B]">{{ $b->name }} <span class="text-[#16766D]">({{ $b->city }})</span></div>
+                                    <div class="text-[#263632]/75">{{ $b->address }} &bull; {{ $b->contact_number }}</div>
+                                    <div class="text-[#263632]/65 mt-0.5">{{ $b->opening_time }} - {{ $b->closing_time }} &bull; {{ implode(', ', $b->working_days ?? []) }}</div>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <span class="px-2.5 py-1 rounded-full font-semibold {{ $b->is_active ? 'bg-[#16766D]/15 text-[#16766D]' : 'bg-stone-200 text-stone-700' }}">
+                                        {{ $b->is_active ? 'Active' : 'Inactive' }}
+                                    </span>
+                                    <button type="button" wire:click="editBranch({{ $b->id }})" class="px-2.5 py-1 rounded-lg bg-[#F7F5EF] text-[#123F3B] font-semibold cursor-pointer">Edit</button>
+                                    <button type="button" wire:click="toggleBranchStatus({{ $b->id }})" class="px-2.5 py-1 rounded-lg bg-[#123F3B] text-white font-semibold cursor-pointer">
+                                        {{ $b->is_active ? 'Deactivate' : 'Activate' }}
+                                    </button>
+                                </div>
+                            </div>
+                        @empty
+                            <div class="p-8 text-center text-[#263632]/65">No branches added yet.</div>
+                        @endforelse
+                    </div>
+                </div>
+            </div>
+        </div>
+    @elseif($activeTab === 'staff')
+        <div class="space-y-6">
+            @if(!$canClinicStaff)
+                <div class="bg-amber-50 border border-amber-200 rounded-2xl p-5 text-xs text-amber-900">
+                    <strong>Subscription Upgrade Required:</strong> Clinic Staff & Receptionist accounts require an eligible plan.
+                </div>
+            @endif
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <form wire:submit="saveStaff" class="lg:col-span-5 bg-white rounded-3xl p-6 border border-[#123F3B]/10 shadow-sm space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-base font-bold text-[#123F3B]">{{ $editingStaffId ? 'Edit Staff Account' : 'Create Staff Account' }}</h3>
+                        @if($editingStaffId)
+                            <button type="button" wire:click="resetStaffForm" class="text-xs underline text-[#16766D] cursor-pointer">Cancel</button>
+                        @endif
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-[#123F3B] mb-1">Full Name *</label>
+                        <input type="text" wire:model="staffName" class="w-full px-3 py-2 rounded-xl border border-[#123F3B]/20 text-xs">
+                        @error('staffName') <span class="text-xs text-red-600">{{ $message }}</span> @enderror
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-[#123F3B] mb-1">Login Email *</label>
+                        <input type="email" wire:model="staffEmail" class="w-full px-3 py-2 rounded-xl border border-[#123F3B]/20 text-xs">
+                        @error('staffEmail') <span class="text-xs text-red-600">{{ $message }}</span> @enderror
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-[#123F3B] mb-1">Password {{ $editingStaffId ? '(Leave blank to keep current)' : '*' }}</label>
+                        <input type="password" wire:model="staffPassword" class="w-full px-3 py-2 rounded-xl border border-[#123F3B]/20 text-xs">
+                        @error('staffPassword') <span class="text-xs text-red-600">{{ $message }}</span> @enderror
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-xs font-semibold text-[#123F3B] mb-1">Role *</label>
+                            <select wire:model.live="staffRole" class="w-full px-3 py-2 rounded-xl border border-[#123F3B]/20 text-xs bg-white">
+                                @foreach(\App\Models\ClinicStaff::ROLES as $rKey => $rLabel)
+                                    <option value="{{ $rKey }}">{{ $rLabel }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-[#123F3B] mb-1">Assigned Branch</label>
+                            <select wire:model="staffBranchId" class="w-full px-3 py-2 rounded-xl border border-[#123F3B]/20 text-xs bg-white">
+                                <option value="">All Branches</option>
+                                @foreach($branches as $b)
+                                    <option value="{{ $b->id }}">{{ $b->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-[#123F3B] mb-1">Granted Permissions (Clinical notes & prescriptions remain doctor-only)</label>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 bg-[#F7F5EF]/60 p-3 rounded-xl">
+                            @foreach(\App\Models\ClinicStaff::AVAILABLE_PERMISSIONS as $pKey => $pLabel)
+                                <label class="flex items-center gap-1.5 text-[11px] text-[#123F3B]">
+                                    <input type="checkbox" wire:model="staffPermissions" value="{{ $pKey }}" class="rounded text-[#16766D]">
+                                    {{ $pLabel }}
+                                </label>
+                            @endforeach
+                        </div>
+                    </div>
+                    <button type="submit" class="w-full py-2.5 rounded-xl bg-[#123F3B] text-white text-xs font-semibold hover:bg-[#16766D] cursor-pointer">
+                        {{ $editingStaffId ? 'Update Staff' : 'Create Staff Account' }}
+                    </button>
+                </form>
+
+                <div class="lg:col-span-7 bg-white rounded-3xl border border-[#123F3B]/10 shadow-sm overflow-hidden">
+                    <div class="px-6 py-4 border-b border-[#123F3B]/10">
+                        <h3 class="text-base font-bold text-[#123F3B]">Clinic Staff Accounts</h3>
+                    </div>
+                    <div class="divide-y divide-[#123F3B]/10 text-xs">
+                        @forelse($staffMembers as $sm)
+                            <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <div>
+                                    <div class="font-bold text-[#123F3B]">{{ $sm->user->name }} &bull; <span class="text-[#16766D]">{{ \App\Models\ClinicStaff::ROLES[$sm->staff_role] ?? $sm->staff_role }}</span></div>
+                                    <div class="text-[#263632]/75">{{ $sm->user->email }} &bull; {{ $sm->branch?->name ?? 'All Branches' }}</div>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <span class="px-2.5 py-1 rounded-full font-semibold {{ $sm->is_active ? 'bg-[#16766D]/15 text-[#16766D]' : 'bg-red-100 text-red-700' }}">
+                                        {{ $sm->is_active ? 'Active' : 'Suspended' }}
+                                    </span>
+                                    <button type="button" wire:click="editStaff({{ $sm->id }})" class="px-2.5 py-1 rounded-lg bg-[#F7F5EF] text-[#123F3B] font-semibold cursor-pointer">Edit</button>
+                                    <button type="button" wire:click="toggleStaffStatus({{ $sm->id }})" class="px-2.5 py-1 rounded-lg {{ $sm->is_active ? 'bg-red-600 text-white' : 'bg-[#16766D] text-white' }} font-semibold cursor-pointer">
+                                        {{ $sm->is_active ? 'Suspend' : 'Activate' }}
+                                    </button>
+                                </div>
+                            </div>
+                        @empty
+                            <div class="p-8 text-center text-[#263632]/65">No staff accounts created yet.</div>
+                        @endforelse
+                    </div>
+                </div>
+            </div>
+        </div>
+    @elseif($activeTab === 'settings')
+        <form wire:submit="saveClinicSettings" class="bg-white rounded-3xl p-6 sm:p-8 border border-[#123F3B]/10 shadow-sm max-w-3xl space-y-4">
+            <h2 class="text-lg font-bold text-[#123F3B]">Clinic Settings</h2>
+            <p class="text-xs text-[#263632]/70">Configure default appointment duration, breaks, daily appointment limits, contact details, and patient booking instructions.</p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-semibold text-[#123F3B] mb-1">Default Appointment Duration (minutes)</label>
+                    <select wire:model="clinicSlotDuration" class="w-full px-3 py-2 rounded-xl border border-[#123F3B]/20 text-xs bg-white">
+                        @foreach([15, 20, 30, 45, 60] as $mins)
+                            <option value="{{ $mins }}">{{ $mins }} minutes</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-[#123F3B] mb-1">Daily Appointment Limit (Optional)</label>
+                    <input type="number" min="1" max="200" wire:model="clinicMaxDaily" placeholder="e.g. 25" class="w-full px-3 py-2 rounded-xl border border-[#123F3B]/20 text-xs">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-[#123F3B] mb-1">Break Start Time</label>
+                    <input type="time" wire:model="clinicBreakStart" class="w-full px-3 py-2 rounded-xl border border-[#123F3B]/20 text-xs">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-[#123F3B] mb-1">Break End Time</label>
+                    <input type="time" wire:model="clinicBreakEnd" class="w-full px-3 py-2 rounded-xl border border-[#123F3B]/20 text-xs">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-[#123F3B] mb-1">Clinic Contact Number *</label>
+                    <input type="text" wire:model="phone" class="w-full px-3 py-2 rounded-xl border border-[#123F3B]/20 text-xs">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-[#123F3B] mb-1">WhatsApp Number</label>
+                    <input type="text" wire:model="whatsapp" class="w-full px-3 py-2 rounded-xl border border-[#123F3B]/20 text-xs">
+                </div>
+                <div class="sm:col-span-2">
+                    <label class="block text-xs font-semibold text-[#123F3B] mb-1">Primary Clinic Address *</label>
+                    <input type="text" wire:model="clinic_address" class="w-full px-3 py-2 rounded-xl border border-[#123F3B]/20 text-xs">
+                </div>
+                <div class="sm:col-span-2">
+                    <label class="block text-xs font-semibold text-[#123F3B] mb-1">Patient Booking Instructions</label>
+                    <textarea rows="3" wire:model="clinicBookingInstructions" placeholder="e.g. Please arrive 10 minutes before your slot." class="w-full px-3 py-2 rounded-xl border border-[#123F3B]/20 text-xs"></textarea>
+                </div>
+            </div>
+            <button type="submit" class="px-6 py-2.5 rounded-xl bg-[#16766D] text-white text-xs font-semibold hover:bg-[#123F3B] cursor-pointer">
+                Save Clinic Settings
+            </button>
+        </form>
     @endif
 </div>
