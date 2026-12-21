@@ -1,9 +1,14 @@
 <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
     <div class="mb-6">
-        <a href="{{ route('doctors.index') }}" class="inline-flex items-center gap-1.5 text-sm font-medium text-[#16766D] hover:text-[#123F3B]">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
-            Back to Doctor Directory
-        </a>
+        <x-portal-nav
+            :showDashboard="false"
+            :backUrl="\App\Support\PortalNavigation::safeBackUrl(auth()->user(), null, route('doctors.index'))"
+            :breadcrumbs="[
+                ['label' => 'Home', 'url' => route('home')],
+                ['label' => 'Find a Doctor', 'url' => route('doctors.index')],
+                ['label' => $doctor->full_name],
+            ]"
+        />
     </div>
 
     <div class="bg-white rounded-3xl shadow-sm border border-[#123F3B]/10 overflow-hidden">

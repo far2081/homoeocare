@@ -1,4 +1,32 @@
-<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-6">
+    @php
+        $adminTabLabels = [
+            'doctors' => 'Doctors',
+            'appointments' => 'Appointments',
+            'reviews' => 'Reviews',
+            'subscriptions' => 'Subscriptions & Revenue',
+            'settings' => 'Platform Settings',
+            'messages' => 'Messages & Complaints',
+        ];
+        $adminCrumbs = [
+            ['label' => 'Dashboard', 'wireClick' => "\$set('activeTab', 'doctors')"],
+        ];
+        if ($activeTab !== 'doctors' || $selectedDoctor || $selectedAppointment) {
+            $adminCrumbs[] = ['label' => $adminTabLabels[$activeTab] ?? ucfirst($activeTab), 'wireClick' => "\$set('activeTab', '{$activeTab}')"];
+        }
+        if ($selectedDoctor) {
+            $adminCrumbs[] = ['label' => 'Doctor Details'];
+        } elseif ($selectedAppointment) {
+            $adminCrumbs[] = ['label' => 'Appointment Details'];
+        }
+    @endphp
+    <x-portal-nav
+        :breadcrumbs="$adminCrumbs"
+        :showBack="$activeTab !== 'doctors' || $selectedDoctor !== null || $selectedAppointment !== null"
+        :backWireClick="$selectedDoctor ? 'closeDoctorModal' : ($selectedAppointment ? 'closeAppointmentModal' : '\$set(\'activeTab\', \'doctors\')')"
+        dashboardWireClick="$set('activeTab', 'doctors')"
+    />
+
     {{-- Top Bar --}}
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>

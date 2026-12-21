@@ -280,6 +280,53 @@
                 localStorage.setItem('homeocare_pwa_dismissed', '1');
             });
         })();
+
+        // Unsaved Form Data Protection for portal & submission forms
+        (function () {
+            const path = window.location.pathname;
+            const isPortal = path.startsWith('/admin') || path.startsWith('/doctor') || path.startsWith('/patient');
+            let formDirty = false;
+
+            const isTrackedForm = (form) => {
+                if (!form || form.hasAttribute('data-ignore-unsaved')) return false;
+                return isPortal || form.hasAttribute('data-track-unsaved');
+            };
+
+            document.addEventListener('input', function (e) {
+                const form = e.target?.closest?.('form');
+                if (isTrackedForm(form)) {
+                    formDirty = true;
+                }
+            });
+
+            document.addEventListener('change', function (e) {
+                const form = e.target?.closest?.('form');
+                if (isTrackedForm(form)) {
+                    formDirty = true;
+                }
+            });
+
+            document.addEventListener('submit', function () {
+                formDirty = false;
+            });
+
+            window.addEventListener('beforeunload', function (e) {
+                if (!formDirty) return;
+                e.preventDefault();
+                e.returnValue = '';
+            });
+
+            document.addEventListener('click', function (e) {
+                const link = e.target?.closest?.('a[href]');
+                if (!link || !formDirty) return;
+                if (link.target === '_blank' || link.getAttribute('href')?.startsWith('#')) return;
+                if (!window.confirm('You have unsaved changes. Leave this page without saving?')) {
+                    e.preventDefault();
+                } else {
+                    formDirty = false;
+                }
+            });
+        })();
     </script>
 </body>
 </html>

@@ -13,6 +13,15 @@
     </style>
 </head>
 <body class="bg-[#F7F5EF] text-[#263632] p-4 sm:p-8">
+    <div class="max-w-2xl mx-auto mb-4 no-print">
+        <x-portal-nav
+            :breadcrumbs="[
+                ['label' => 'Dashboard', 'url' => \App\Support\PortalNavigation::dashboardUrlFor(auth()->user())],
+                ['label' => 'Payments'],
+                ['label' => 'Receipt ' . $payment->receipt_number],
+            ]"
+        />
+    </div>
     <div class="max-w-2xl mx-auto bg-white rounded-3xl p-8 sm:p-10 shadow-sm border border-[#123F3B]/15 space-y-6">
         <div class="flex items-start justify-between border-b border-[#123F3B]/15 pb-6">
             <div>

@@ -1,4 +1,30 @@
-<div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+<div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-6">
+    @php
+        $ptTabLabels = [
+            'appointments' => 'Appointments',
+            'history' => 'Appointment History',
+            'clinical' => 'Consultations & Prescriptions',
+            'payments' => 'Payments & Receipts',
+            'complaints' => 'Complaints',
+            'notifications' => 'Notifications',
+            'profile' => 'My Profile',
+            'settings' => 'Account Settings',
+        ];
+        $ptCrumbs = [
+            ['label' => 'Dashboard', 'wireClick' => "\$set('activeTab', 'appointments')"],
+            ['label' => $ptTabLabels[$activeTab] ?? ucfirst($activeTab), 'wireClick' => "\$set('activeTab', '{$activeTab}')"],
+        ];
+        if ($selectedAppointment) {
+            $ptCrumbs[] = ['label' => 'Appointment Details'];
+        }
+    @endphp
+    <x-portal-nav
+        :breadcrumbs="$ptCrumbs"
+        :showBack="$activeTab !== 'appointments' || $selectedAppointment !== null"
+        :backWireClick="$selectedAppointment ? 'closeModal' : '\$set(\'activeTab\', \'appointments\')'"
+        dashboardWireClick="$set('activeTab', 'appointments')"
+    />
+
     {{-- Header --}}
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>

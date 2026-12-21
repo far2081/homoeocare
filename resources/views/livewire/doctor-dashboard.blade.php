@@ -1,4 +1,34 @@
-<div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+<div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-6">
+    @php
+        $docTabLabels = [
+            'daily' => 'Daily Practice',
+            'appointments' => 'Schedule & Appointments',
+            'patients' => 'Patients',
+            'availability' => 'Availability & Holidays',
+            'profile' => 'Practice Profile',
+            'verification' => 'NCH Verification',
+            'reviews' => 'Reviews',
+            'subscription' => 'Subscription',
+            'finance' => 'Clinic Finance',
+            'branches' => 'Branches',
+            'staff' => 'Staff',
+            'settings' => 'Clinic Settings',
+        ];
+        $docCrumbs = [
+            ['label' => 'Dashboard', 'wireClick' => "\$set('activeTab', 'daily')"],
+            ['label' => $docTabLabels[$activeTab] ?? ucfirst($activeTab), 'wireClick' => "\$set('activeTab', '{$activeTab}')"],
+        ];
+        if ($activeTab === 'patients' && $selectedPatientAppointment) {
+            $docCrumbs[] = ['label' => 'Patient Details'];
+        }
+    @endphp
+    <x-portal-nav
+        :breadcrumbs="$docCrumbs"
+        :showBack="$activeTab !== 'daily' || $selectedPatientAppointment !== null"
+        :backWireClick="($activeTab === 'patients' && $selectedPatientAppointment) ? '\$set(\'selectedPatientAppointmentId\', null)' : '\$set(\'activeTab\', \'daily\')'"
+        dashboardWireClick="$set('activeTab', 'daily')"
+    />
+
     {{-- Header --}}
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
