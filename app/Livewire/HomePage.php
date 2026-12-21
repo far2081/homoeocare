@@ -26,14 +26,14 @@ class HomePage extends Component
 
     public function render()
     {
-        $featuredDoctors = Doctor::where('application_status', 'approved')
+        $featuredDoctors = Doctor::publiclyVisible()
             ->where('is_featured', true)
             ->latest()
             ->take(4)
             ->get();
 
         $counts = [
-            'doctors' => Doctor::where('application_status', 'approved')->count(),
+            'doctors' => Doctor::publiclyVisible()->count(),
             'clinics' => Clinic::count(),
             'stores' => MedicalStore::count(),
         ];

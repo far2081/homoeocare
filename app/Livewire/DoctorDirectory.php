@@ -22,16 +22,22 @@ class DoctorDirectory extends Component
     #[Url]
     public string $specialty = '';
 
+    #[Url]
+    public string $listingType = 'all'; // all, registered, external
+
+    public string $viewMode = 'list'; // list, map
+
     public function resetFilters(): void
     {
         $this->search = '';
         $this->city = '';
         $this->specialty = '';
+        $this->listingType = 'all';
     }
 
     public function render()
     {
-        $query = Doctor::where('application_status', 'approved')
+        $query = Doctor::publiclyVisible()
             ->withAvg('approvedReviews', 'rating')
             ->withCount('approvedReviews');
 
@@ -54,20 +60,22 @@ class DoctorDirectory extends Component
             $query->where('areas_of_practice', 'like', '%' . $this->specialty . '%');
         }
 
-        $doctors = $query->orderByDesc('is_featured')->latest()->get();
+        $doctors = $this->listingType === 'external'
+            ? collect()
+            : $query->orderByDesc('is_featured')->latest()->get();
 
         $externalClinics = [];
         $externalError = null;
         $externalConfigured = false;
 
-        if ($this->search !== '' || $this->city !== '' || $doctors->isEmpty()) {
+        if ($this->listingType !== 'registered' && ($this->search !== '' || $this->city !== '' || $doctors->isEmpty() || $this->listingType === 'external')) {
             $external = app(ExternalClinicSearchService::class)->search($this->search, $this->city, $doctors);
             $externalClinics = $external['results'];
             $externalError = $external['error'];
             $externalConfigured = $external['configured'];
         }
 
-        $cities = ['Karachi', 'Lahore', 'Islamabad', 'Rawalpindi', 'Faisalabad', 'Multan', 'Peshawar', 'Quetta'];
+        $cities = ['Karachi', 'Lahore', 'Islamabad', 'Rawalpindi', 'Faisalabad', 'Multan', 'Peshawar', 'Quetta', 'Sialkot', 'Gujranwala'];
         $specialties = [
             'Skin & Eczema',
             'Respiratory & Asthma',

@@ -54,6 +54,12 @@ class Doctor extends Model
         'onboarding_completed_at' => 'datetime',
     ];
 
+    public function scopePubliclyVisible($query)
+    {
+        return $query->where('application_status', 'approved')
+            ->when(!app()->environment(['local', 'testing']), fn ($q) => $q->where('is_demo', false));
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

@@ -23,6 +23,10 @@ class ExternalClinicSearchService
         'multan' => '30.12,71.38,30.28,71.56',
         'peshawar' => '33.94,71.44,34.08,71.64',
         'quetta' => '30.12,66.94,30.26,67.08',
+        'sialkot' => '32.44,74.46,32.56,74.60',
+        'gujranwala' => '32.10,74.12,32.24,74.26',
+        'hyderabad' => '25.32,68.30,25.46,68.44',
+        'abbottabad' => '34.10,73.16,34.22,73.28',
     ];
 
     /**
@@ -83,6 +87,8 @@ class ExternalClinicSearchService
   way["healthcare:speciality"~"homeopath|homoeopath",i]({$bbox});
   node["name"~"homeo|homoeo",i]["amenity"~"clinic|doctors|pharmacy",i]({$bbox});
   way["name"~"homeo|homoeo",i]["amenity"~"clinic|doctors|pharmacy",i]({$bbox});
+  node["name"~"homeo|homoeo",i]["healthcare"~"clinic|doctor|centre|alternative",i]({$bbox});
+  way["name"~"homeo|homoeo",i]["healthcare"~"clinic|doctor|centre|alternative",i]({$bbox});
 );
 out center 20;
 QL;
@@ -142,6 +148,7 @@ QL;
                 $mapped[] = [
                     'external_id' => ($el['type'] ?? 'node') . '-' . ($el['id'] ?? md5($name)),
                     'name' => $name,
+                    'category' => $tags['healthcare'] ?? ($tags['amenity'] ?? null),
                     'address' => $address,
                     'phone' => $phone,
                     'website' => $website,
@@ -150,6 +157,7 @@ QL;
                     'lon' => $lon !== null ? (float) $lon : null,
                     'source' => 'OpenStreetMap',
                     'badge' => 'External Listing – Not Verified by HOMEOCARE',
+                    'disclaimer' => 'Publicly mapped information. Not registered with or verified by HOMEOCARE.',
                 ];
             }
 

@@ -46,12 +46,32 @@
             </div>
         </div>
 
+        <div class="mt-4 pt-4 border-t border-[#123F3B]/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2">
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-[#123F3B]/70 mr-1">Listing Type:</span>
+                @foreach(['all' => 'All Listings', 'registered' => 'HOMEOCARE Registered', 'external' => 'External Clinics (Unverified)'] as $ltKey => $ltLabel)
+                    <button type="button" wire:click="$set('listingType', '{{ $ltKey }}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer {{ $listingType === $ltKey ? 'bg-[#123F3B] text-white' : 'bg-[#F7F5EF] text-[#123F3B] hover:bg-[#123F3B]/10' }}">
+                        {{ $ltLabel }}
+                    </button>
+                @endforeach
+            </div>
+            <div class="flex items-center gap-2">
+                <button type="button" wire:click="$set('viewMode', 'list')" class="px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer {{ $viewMode === 'list' ? 'bg-[#16766D] text-white' : 'bg-[#F7F5EF] text-[#123F3B]' }}">
+                    List & Map
+                </button>
+                <button type="button" wire:click="$set('viewMode', 'map')" class="px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer {{ $viewMode === 'map' ? 'bg-[#16766D] text-white' : 'bg-[#F7F5EF] text-[#123F3B]' }}">
+                    Map Focus
+                </button>
+            </div>
+        </div>
+
         <div wire:loading class="mt-3 text-xs font-medium text-[#16766D]">
             Searching HOMEOCARE doctors and clinics...
         </div>
     </div>
 
     {{-- Section A: HOMEOCARE Registered Doctors --}}
+    @if($listingType !== 'external')
     <section class="space-y-5">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
@@ -156,9 +176,10 @@
             </div>
         @endif
     </section>
+    @endif
 
     {{-- Section B: External Homeopathic Clinics (Zero-Cost OpenStreetMap / Overpass) --}}
-    @if($externalConfigured && ($externalError || !empty($externalClinics) || $search !== '' || $city !== '' || $doctors->isEmpty()))
+    @if($listingType !== 'registered' && $externalConfigured && ($externalError || !empty($externalClinics) || $search !== '' || $city !== '' || $doctors->isEmpty() || $listingType === 'external'))
         <section class="mt-14 pt-10 border-t border-[#123F3B]/10 space-y-5">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
@@ -193,7 +214,7 @@
                 @if($mappable->isNotEmpty())
                     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
                     <div wire:ignore class="rounded-2xl overflow-hidden border border-[#123F3B]/10 shadow-sm bg-white">
-                        <div id="osm-clinics-map" class="w-full h-64 sm:h-72 z-10"></div>
+                        <div id="osm-clinics-map" class="w-full {{ $viewMode === 'map' ? 'h-96 sm:h-[460px]' : 'h-64 sm:h-72' }} z-10"></div>
                     </div>
                     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
                     <script>
@@ -231,7 +252,12 @@
                                 </div>
 
                                 <h3 class="text-base font-bold text-[#123F3B]">{{ $ext['name'] }}</h3>
-                                <p class="mt-2 text-xs text-[#263632]/80 leading-relaxed">{{ $ext['address'] }}</p>
+                                <p class="mt-1 text-[11px] font-medium text-amber-800 bg-amber-50 border border-amber-200/70 rounded-lg px-2.5 py-1">
+                                    {{ $ext['disclaimer'] ?? 'Publicly mapped information. Not registered with or verified by HOMEOCARE.' }}
+                                </p>
+                                @if(!empty($ext['address']))
+                                    <p class="mt-2 text-xs text-[#263632]/80 leading-relaxed">{{ $ext['address'] }}</p>
+                                @endif
 
                                 @if(!empty($ext['phone']))
                                     <p class="mt-2 text-xs font-semibold text-[#123F3B]">Phone: {{ $ext['phone'] }}</p>
