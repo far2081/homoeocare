@@ -48,6 +48,8 @@ class PwaImplementationTest extends TestCase
         $this->assertStringContainsString("'/payment-proofs'", $sw);
         $this->assertStringContainsString("'/prescriptions'", $sw);
         $this->assertStringContainsString("'/clinic-receipts'", $sw);
+        $this->assertStringContainsString("'/login'", $sw);
+        $this->assertStringContainsString("'/reset-password'", $sw);
         $this->assertStringContainsString("'/api'", $sw);
         $this->assertStringContainsString("no-store", $sw);
     }
@@ -56,8 +58,8 @@ class PwaImplementationTest extends TestCase
     {
         $this->get('/offline')
             ->assertOk()
-            ->assertSee('You Are Currently Offline')
-            ->assertSee('consultations, prescriptions, payments, and receipts')
+            ->assertSee("You're currently offline.", false)
+            ->assertSee('Please reconnect to the internet to access your appointments, consultations, prescriptions and account.')
             ->assertSee('Retry Connection')
             ->assertSee("addEventListener('online'", false);
 

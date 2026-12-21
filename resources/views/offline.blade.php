@@ -18,8 +18,8 @@
 <body>
     <div class="card">
         <div class="badge">H</div>
-        <h1>You Are Currently Offline</h1>
-        <p>HOMEOCARE Pakistan requires an active internet connection for login, appointment booking, consultations, prescriptions, payments, and receipts. Private clinical and financial records are never stored offline.</p>
+        <h1>You're currently offline.</h1>
+        <p>Please reconnect to the internet to access your appointments, consultations, prescriptions and account. Private clinical and financial records are never stored offline.</p>
         <button type="button" onclick="window.location.reload()">Retry Connection</button>
     </div>
     <script>
