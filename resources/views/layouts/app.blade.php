@@ -8,8 +8,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ $title ?? ($siteSettings['platform_name'] . ' — ' . $siteSettings['tagline']) }}</title>
     <meta name="description" content="{{ $siteSettings['platform_name'] }} — Pakistan's Homeopathic Healthcare Network connecting patients with verified homeopathic doctors, clinics, and medical stores.">
+    <meta name="theme-color" content="#16766D">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="HOMEOCARE">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="apple-touch-icon" href="/icons/icon-192x192.png">
     @if(!empty($siteSettings['favicon_path']))
         <link rel="icon" href="{{ asset('storage/' . $siteSettings['favicon_path']) }}">
+    @else
+        <link rel="icon" type="image/png" href="/icons/icon-192x192.png">
     @endif
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -19,7 +27,7 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @livewireStyles
 </head>
-<body class="min-h-screen flex flex-col bg-[#F7F5EF] text-[#263632]">
+<body class="min-h-screen flex flex-col bg-[#F7F5EF] text-[#263632] overflow-x-hidden">
 
     {{-- Top Navigation --}}
     <header x-data="{ mobileOpen: false }" class="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-[#123F3B]/10">
@@ -177,5 +185,65 @@
     </footer>
 
     @livewireScripts
+
+    {{-- PWA Install Prompt & Service Worker Registration --}}
+    <div id="pwa-install-banner" class="hidden fixed bottom-4 left-4 right-4 sm:left-auto sm:right-6 sm:max-w-sm z-50 bg-[#123F3B] text-white rounded-2xl p-4 shadow-xl border border-[#C5A66A]/40">
+        <div class="flex items-start justify-between gap-3">
+            <div>
+                <p class="text-sm font-bold text-white">Install HOMEOCARE App</p>
+                <p id="pwa-install-text" class="text-xs text-white/80 mt-0.5">Add HOMEOCARE Pakistan to your home screen for quick access.</p>
+            </div>
+            <button type="button" id="pwa-dismiss-btn" class="text-white/70 hover:text-white text-xs font-semibold cursor-pointer">Dismiss</button>
+        </div>
+        <div class="mt-3 flex gap-2">
+            <button type="button" id="pwa-install-btn" class="hidden px-4 py-2 rounded-xl bg-[#C5A66A] text-[#123F3B] text-xs font-bold cursor-pointer">Install Now</button>
+        </div>
+    </div>
+
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', function () {
+                navigator.serviceWorker.register('/sw.js').catch(function () {});
+            });
+        }
+
+        (function () {
+            let deferredPrompt = null;
+            const banner = document.getElementById('pwa-install-banner');
+            const installBtn = document.getElementById('pwa-install-btn');
+            const dismissBtn = document.getElementById('pwa-dismiss-btn');
+            const textEl = document.getElementById('pwa-install-text');
+
+            if (!banner || localStorage.getItem('homeocare_pwa_dismissed') === '1') return;
+
+            window.addEventListener('beforeinstallprompt', function (e) {
+                e.preventDefault();
+                deferredPrompt = e;
+                installBtn.classList.remove('hidden');
+                banner.classList.remove('hidden');
+            });
+
+            installBtn?.addEventListener('click', async function () {
+                if (!deferredPrompt) return;
+                deferredPrompt.prompt();
+                await deferredPrompt.userChoice;
+                deferredPrompt = null;
+                banner.classList.add('hidden');
+            });
+
+            // iOS Safari Add to Home Screen guidance
+            const isIos = /iphone|ipad|ipod/i.test(window.navigator.userAgent);
+            const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
+            if (isIos && !isStandalone) {
+                textEl.textContent = 'On iOS Safari, tap Share and then "Add to Home Screen" to install HOMEOCARE.';
+                banner.classList.remove('hidden');
+            }
+
+            dismissBtn?.addEventListener('click', function () {
+                banner.classList.add('hidden');
+                localStorage.setItem('homeocare_pwa_dismissed', '1');
+            });
+        })();
+    </script>
 </body>
 </html>

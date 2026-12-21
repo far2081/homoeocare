@@ -157,13 +157,15 @@
         @endif
     </section>
 
-    {{-- Section B: External Homeopathic Clinics --}}
-    @if($externalError || !empty($externalClinics))
+    {{-- Section B: External Homeopathic Clinics (Zero-Cost OpenStreetMap / Overpass) --}}
+    @if($externalConfigured && ($externalError || !empty($externalClinics) || $search !== '' || $city !== '' || $doctors->isEmpty()))
         <section class="mt-14 pt-10 border-t border-[#123F3B]/10 space-y-5">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
                     <h2 class="text-xl font-bold text-[#123F3B]">External Homeopathic Clinics</h2>
-                    <p class="text-xs text-[#263632]/70">Publicly listed clinics retrieved from authorized external places data. These clinics are not registered or verified by HOMEOCARE.</p>
+                    <p class="text-xs text-[#263632]/70">
+                        Publicly mapped clinics from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" class="underline text-[#16766D]">OpenStreetMap</a> (&copy; OpenStreetMap contributors). These clinics are not registered or verified by HOMEOCARE.
+                    </p>
                 </div>
                 @if(!empty($externalClinics))
                     <span class="text-xs font-semibold text-[#263632]/70">
@@ -176,9 +178,45 @@
                 <div class="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 font-medium">
                     {{ $externalError }}
                 </div>
-            @endif
+            @elseif(empty($externalClinics))
+                <div class="p-6 rounded-2xl bg-white border border-[#123F3B]/10 text-xs text-[#263632]/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <span>No publicly mapped external homeopathic clinics were found on OpenStreetMap for this search. Are you a practitioner in this area?</span>
+                    <a href="{{ route('doctors.register') }}" class="px-4 py-2 rounded-xl bg-[#16766D] text-white font-semibold hover:bg-[#123F3B] shrink-0 text-center">
+                        Join HOMEOCARE Pakistan
+                    </a>
+                </div>
+            @else
+                {{-- Leaflet Map for External Clinics --}}
+                @php
+                    $mappable = collect($externalClinics)->filter(fn ($c) => !empty($c['lat']) && !empty($c['lon']))->values();
+                @endphp
+                @if($mappable->isNotEmpty())
+                    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+                    <div wire:ignore class="rounded-2xl overflow-hidden border border-[#123F3B]/10 shadow-sm bg-white">
+                        <div id="osm-clinics-map" class="w-full h-64 sm:h-72 z-10"></div>
+                    </div>
+                    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+                    <script>
+                        document.addEventListener('DOMContentLoaded', function () {
+                            const el = document.getElementById('osm-clinics-map');
+                            if (!el || typeof L === 'undefined') return;
+                            const clinics = @json($mappable);
+                            if (!clinics.length) return;
+                            const map = L.map(el).setView([clinics[0].lat, clinics[0].lon], 12);
+                            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                                maxZoom: 19,
+                                attribution: '&copy; OpenStreetMap contributors'
+                            }).addTo(map);
+                            const bounds = [];
+                            clinics.forEach((c) => {
+                                L.marker([c.lat, c.lon]).addTo(map).bindPopup('<strong>' + c.name + '</strong><br>' + (c.address || ''));
+                                bounds.push([c.lat, c.lon]);
+                            });
+                            if (bounds.length > 1) map.fitBounds(bounds, { padding: [30, 30] });
+                        });
+                    </script>
+                @endif
 
-            @if(!empty($externalClinics))
                 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                     @foreach($externalClinics as $ext)
                         <article class="bg-white rounded-2xl p-6 shadow-sm border border-[#123F3B]/10 flex flex-col justify-between">

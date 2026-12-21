@@ -44,6 +44,7 @@ Route::get('/how-it-works', HowItWorksPage::class)->name('how-it-works');
 Route::get('/contact', ContactPage::class)->name('contact');
 Route::view('/privacy-policy', 'legal.privacy-policy')->name('privacy-policy');
 Route::view('/terms-and-conditions', 'legal.terms-and-conditions')->name('terms-and-conditions');
+Route::view('/offline', 'offline')->name('offline');
 
 Route::get('/admin/login', AdminLogin::class)->name('admin.login');
 Route::get('/admin', AdminDashboard::class)->middleware('admin')->name('admin.dashboard');

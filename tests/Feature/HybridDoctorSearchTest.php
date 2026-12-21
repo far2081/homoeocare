@@ -7,6 +7,7 @@ use App\Models\Doctor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -18,6 +19,7 @@ class HybridDoctorSearchTest extends TestCase
     {
         parent::setUp();
         Cache::flush();
+        RateLimiter::clear('overpass-api-throttle');
     }
 
     private function createRegisteredDoctor(string $clinicName = 'Al-Shifa Homeo Clinic', string $nchStatus = 'verified'): Doctor
@@ -38,20 +40,25 @@ class HybridDoctorSearchTest extends TestCase
         ]);
     }
 
-    public function test_external_clinics_appear_when_no_registered_doctors_exist(): void
+    public function test_overpass_external_clinics_appear_when_no_registered_doctors_exist(): void
     {
-        config()->set('services.google_places.key', 'test-places-key');
+        config()->set('services.external_clinics.provider', 'overpass');
 
         Http::fake([
-            'https://places.googleapis.com/*' => Http::response([
-                'places' => [
+            'https://overpass-api.de/*' => Http::response([
+                'elements' => [
                     [
-                        'id' => 'place-1',
-                        'displayName' => ['text' => 'Clifton Classical Homeopathy'],
-                        'formattedAddress' => 'Block 4, Clifton, Karachi, Pakistan',
-                        'nationalPhoneNumber' => '021-35830000',
-                        'googleMapsUri' => 'https://maps.google.com/?cid=123',
-                        'websiteUri' => 'https://cliftonhomeo.example.pk',
+                        'type' => 'node',
+                        'id' => 101,
+                        'lat' => 24.8138,
+                        'lon' => 67.0299,
+                        'tags' => [
+                            'name' => 'Clifton Classical Homeopathy',
+                            'addr:suburb' => 'Clifton',
+                            'addr:city' => 'Karachi',
+                            'phone' => '021-35830000',
+                            'website' => 'https://cliftonhomeo.example.pk',
+                        ],
                     ],
                 ],
             ], 200),
@@ -61,6 +68,7 @@ class HybridDoctorSearchTest extends TestCase
             ->set('city', 'Karachi')
             ->assertSee('HOMEOCARE Registered Doctors')
             ->assertSee('External Homeopathic Clinics')
+            ->assertSee('OpenStreetMap')
             ->assertSee('Clifton Classical Homeopathy')
             ->assertSee('External Listing – Not Verified by HOMEOCARE')
             ->assertSee('Claim this clinic / Join HOMEOCARE')
@@ -68,25 +76,35 @@ class HybridDoctorSearchTest extends TestCase
             ->assertDontSee('NCH Verified');
     }
 
-    public function test_both_registered_and_external_results_display_with_correct_labels_and_deduplication(): void
+    public function test_both_registered_and_external_results_display_with_deduplication(): void
     {
-        config()->set('services.google_places.key', 'test-places-key');
+        config()->set('services.external_clinics.provider', 'overpass');
 
         $this->createRegisteredDoctor('Al-Shifa Homeo Clinic', 'verified');
 
         Http::fake([
-            'https://places.googleapis.com/*' => Http::response([
-                'places' => [
+            'https://overpass-api.de/*' => Http::response([
+                'elements' => [
                     [
-                        'id' => 'place-dup',
-                        'displayName' => ['text' => 'Al-Shifa Homeo Clinic'],
-                        'formattedAddress' => 'Clifton Block 5, Karachi',
+                        'type' => 'node',
+                        'id' => 201,
+                        'lat' => 24.81,
+                        'lon' => 67.03,
+                        'tags' => [
+                            'name' => 'Al-Shifa Homeo Clinic',
+                            'addr:city' => 'Karachi',
+                        ],
                     ],
                     [
-                        'id' => 'place-2',
-                        'displayName' => ['text' => 'Gulshan Homeo Center'],
-                        'formattedAddress' => 'Gulshan-e-Iqbal, Karachi',
-                        'googleMapsUri' => 'https://maps.google.com/?cid=456',
+                        'type' => 'node',
+                        'id' => 202,
+                        'lat' => 24.92,
+                        'lon' => 67.09,
+                        'tags' => [
+                            'name' => 'Gulshan Homeo Center',
+                            'addr:suburb' => 'Gulshan-e-Iqbal',
+                            'addr:city' => 'Karachi',
+                        ],
                     ],
                 ],
             ], 200),
@@ -101,14 +119,30 @@ class HybridDoctorSearchTest extends TestCase
             ->assertViewHas('externalClinics', fn ($items) => count($items) === 1 && $items[0]['name'] === 'Gulshan Homeo Center');
     }
 
-    public function test_external_api_failure_gracefully_shows_registered_doctors_and_message(): void
+    public function test_empty_external_results_show_honest_message_and_registration_invitation(): void
     {
-        config()->set('services.google_places.key', 'test-places-key');
+        config()->set('services.external_clinics.provider', 'overpass');
+
+        $this->createRegisteredDoctor();
+
+        Http::fake([
+            'https://overpass-api.de/*' => Http::response(['elements' => []], 200),
+        ]);
+
+        Livewire::test(DoctorDirectory::class)
+            ->set('city', 'Multan')
+            ->assertSee('No publicly mapped external homeopathic clinics were found on OpenStreetMap')
+            ->assertSee('Join HOMEOCARE Pakistan');
+    }
+
+    public function test_external_api_failure_and_rate_limiting_gracefully_preserve_registered_doctors(): void
+    {
+        config()->set('services.external_clinics.provider', 'overpass');
 
         $this->createRegisteredDoctor('Al-Shifa Homeo Clinic', 'unverified');
 
         Http::fake([
-            'https://places.googleapis.com/*' => Http::response(['error' => 'quota'], 500),
+            'https://overpass-api.de/*' => Http::response(['error' => 'timeout'], 504),
         ]);
 
         Livewire::test(DoctorDirectory::class)
@@ -116,12 +150,18 @@ class HybridDoctorSearchTest extends TestCase
             ->assertSee('Dr. Tariq Qureshi')
             ->assertSee('NCH Not Independently Verified')
             ->assertDontSee('NCH Verified')
-            ->assertSee('External clinic directory is temporarily unavailable. Showing HOMEOCARE registered doctors.');
+            ->assertSee('External OpenStreetMap clinic lookup is temporarily unavailable');
+
+        // Exhaust throttle (max 2 attempts) -> 3rd attempt throttled cleanly
+        Livewire::test(DoctorDirectory::class)->set('city', 'Lahore');
+        Livewire::test(DoctorDirectory::class)
+            ->set('city', 'Islamabad')
+            ->assertSee('temporarily throttled');
     }
 
-    public function test_missing_api_key_gracefully_shows_registered_doctors_without_external_calls(): void
+    public function test_disabled_external_provider_makes_no_external_http_requests(): void
     {
-        config()->set('services.google_places.key', null);
+        config()->set('services.external_clinics.provider', 'disabled');
         Http::fake();
 
         $this->createRegisteredDoctor();

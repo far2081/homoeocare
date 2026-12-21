@@ -5,23 +5,40 @@ namespace App\Services;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\RateLimiter;
 
 class ExternalClinicSearchService
 {
     /**
-     * Search publicly listed external homeopathic clinics via Google Places API (Text Search).
-     * Never stores external listings permanently in the database.
+     * Pre-mapped Pakistani city bounding boxes (south,west,north,east) to avoid Nominatim calls.
      *
-     * @param  Collection<int, \App\Models\Doctor>  $registeredDoctors
-     * @return array{configured: bool, results: array<int, array<string, ?string>>, error: ?string}
+     * @var array<string, string>
+     */
+    private const CITY_BBOX = [
+        'karachi' => '24.75,66.90,25.05,67.25',
+        'lahore' => '31.38,74.20,31.65,74.48',
+        'islamabad' => '33.58,72.92,33.76,73.18',
+        'rawalpindi' => '33.52,72.98,33.66,73.14',
+        'faisalabad' => '31.34,73.00,31.50,73.18',
+        'multan' => '30.12,71.38,30.28,71.56',
+        'peshawar' => '33.94,71.44,34.08,71.64',
+        'quetta' => '30.12,66.94,30.26,67.08',
+    ];
+
+    /**
+     * Search publicly mapped homeopathic clinics using zero-cost OpenStreetMap Overpass API.
+     *
+     * @param  Collection<int, \App\Models\Doctor>|null  $registeredDoctors
+     * @return array{configured: bool, provider: string, results: array<int, array<string, mixed>>, error: ?string}
      */
     public function search(string $search = '', string $city = '', ?Collection $registeredDoctors = null): array
     {
-        $apiKey = config('services.google_places.key');
+        $provider = (string) config('services.external_clinics.provider', 'overpass');
 
-        if (empty($apiKey)) {
+        if ($provider === 'disabled' || $provider === '') {
             return [
                 'configured' => false,
+                'provider' => 'disabled',
                 'results' => [],
                 'error' => null,
             ];
@@ -29,67 +46,109 @@ class ExternalClinicSearchService
 
         $cleanSearch = trim($search);
         $cleanCity = trim($city);
-        $textQuery = trim(
-            'homeopathic clinic ' .
-            ($cleanSearch !== '' ? $cleanSearch . ' ' : '') .
-            ($cleanCity !== '' ? 'in ' . $cleanCity . ', Pakistan' : 'in Pakistan')
-        );
+        $cacheKey = 'osm_overpass_clinics_' . md5(strtolower($cleanCity . '|' . $cleanSearch));
+        $ttl = max(60, (int) config('services.external_clinics.cache_ttl', 3600));
 
-        $cacheKey = 'external_clinics_' . md5(strtolower($textQuery));
-        $ttl = max(60, (int) config('services.google_places.cache_ttl', 3600));
+        $cached = Cache::get($cacheKey);
+        if (is_array($cached)) {
+            return [
+                'configured' => true,
+                'provider' => 'overpass',
+                'results' => $this->deduplicateAndFilter($cached, $cleanSearch, $registeredDoctors),
+                'error' => null,
+            ];
+        }
+
+        // Throttle outgoing requests to respect public Overpass community servers
+        $throttleKey = 'overpass-api-throttle';
+        $throttleSeconds = max(1, (int) config('services.external_clinics.throttle_seconds', 3));
+
+        if (RateLimiter::tooManyAttempts($throttleKey, 2)) {
+            return [
+                'configured' => true,
+                'provider' => 'overpass',
+                'results' => [],
+                'error' => 'External clinic search is temporarily throttled to respect OpenStreetMap server limits. Please try again in a few seconds.',
+            ];
+        }
+
+        RateLimiter::hit($throttleKey, $throttleSeconds);
 
         try {
-            $cached = Cache::get($cacheKey);
-            if (is_array($cached)) {
-                return [
-                    'configured' => true,
-                    'results' => $this->deduplicate($cached, $registeredDoctors),
-                    'error' => null,
-                ];
-            }
+            $bbox = self::CITY_BBOX[strtolower($cleanCity)] ?? '23.60,60.87,37.08,77.84';
+            $overpassQuery = <<<QL
+[out:json][timeout:8];
+(
+  node["healthcare:speciality"~"homeopath|homoeopath",i]({$bbox});
+  way["healthcare:speciality"~"homeopath|homoeopath",i]({$bbox});
+  node["name"~"homeo|homoeo",i]["amenity"~"clinic|doctors|pharmacy",i]({$bbox});
+  way["name"~"homeo|homoeo",i]["amenity"~"clinic|doctors|pharmacy",i]({$bbox});
+);
+out center 20;
+QL;
 
-            $endpoint = config('services.google_places.endpoint', 'https://places.googleapis.com/v1/places:searchText');
+            $endpoint = config('services.external_clinics.overpass_endpoint', 'https://overpass-api.de/api/interpreter');
+            $timeout = max(3, (int) config('services.external_clinics.timeout', 8));
 
-            $response = Http::timeout(8)
+            $response = Http::timeout($timeout)
+                ->asForm()
                 ->withHeaders([
-                    'X-Goog-Api-Key' => $apiKey,
-                    'X-Goog-FieldMask' => 'places.id,places.displayName,places.formattedAddress,places.nationalPhoneNumber,places.googleMapsUri,places.websiteUri',
+                    'User-Agent' => 'HOMEOCARE-Pakistan/1.0 (https://github.com/far2081/homoeocare)',
                 ])
                 ->post($endpoint, [
-                    'textQuery' => $textQuery,
-                    'regionCode' => 'PK',
-                    'maxResultCount' => 9,
+                    'data' => $overpassQuery,
                 ]);
 
             if ($response->failed()) {
                 return [
                     'configured' => true,
+                    'provider' => 'overpass',
                     'results' => [],
-                    'error' => 'External clinic directory is temporarily unavailable. Showing HOMEOCARE registered doctors.',
+                    'error' => 'External OpenStreetMap clinic lookup is temporarily unavailable. Showing HOMEOCARE registered doctors.',
                 ];
             }
 
-            $places = $response->json('places', []);
-            if (!is_array($places)) {
-                $places = [];
+            $elements = $response->json('elements', []);
+            if (!is_array($elements)) {
+                $elements = [];
             }
 
             $mapped = [];
-            foreach ($places as $place) {
-                $name = $place['displayName']['text'] ?? null;
-                $address = $place['formattedAddress'] ?? null;
-                if (empty($name) || empty($address)) {
+            foreach ($elements as $el) {
+                $tags = $el['tags'] ?? [];
+                $name = $tags['name'] ?? null;
+                if (empty($name)) {
                     continue;
                 }
 
+                $lat = $el['lat'] ?? ($el['center']['lat'] ?? null);
+                $lon = $el['lon'] ?? ($el['center']['lon'] ?? null);
+
+                $addressParts = array_filter([
+                    $tags['addr:housenumber'] ?? null,
+                    $tags['addr:street'] ?? null,
+                    $tags['addr:suburb'] ?? ($tags['addr:neighbourhood'] ?? null),
+                    $tags['addr:city'] ?? ($cleanCity !== '' ? $cleanCity : null),
+                    'Pakistan',
+                ]);
+
+                $address = implode(', ', $addressParts);
+                $phone = $tags['phone'] ?? ($tags['contact:phone'] ?? null);
+                $website = $tags['website'] ?? ($tags['contact:website'] ?? null);
+                $mapUrl = ($lat !== null && $lon !== null)
+                    ? "https://www.openstreetmap.org/?mlat={$lat}&mlon={$lon}#map=17/{$lat}/{$lon}"
+                    : null;
+
                 $mapped[] = [
-                    'external_id' => $place['id'] ?? md5($name . $address),
+                    'external_id' => ($el['type'] ?? 'node') . '-' . ($el['id'] ?? md5($name)),
                     'name' => $name,
                     'address' => $address,
-                    'phone' => $place['nationalPhoneNumber'] ?? null,
-                    'map_url' => $place['googleMapsUri'] ?? null,
-                    'website' => $place['websiteUri'] ?? null,
-                    'source' => 'Google Places',
+                    'phone' => $phone,
+                    'website' => $website,
+                    'map_url' => $mapUrl,
+                    'lat' => $lat !== null ? (float) $lat : null,
+                    'lon' => $lon !== null ? (float) $lon : null,
+                    'source' => 'OpenStreetMap',
                     'badge' => 'External Listing – Not Verified by HOMEOCARE',
                 ];
             }
@@ -98,7 +157,8 @@ class ExternalClinicSearchService
 
             return [
                 'configured' => true,
-                'results' => $this->deduplicate($mapped, $registeredDoctors),
+                'provider' => 'overpass',
+                'results' => $this->deduplicateAndFilter($mapped, $cleanSearch, $registeredDoctors),
                 'error' => null,
             ];
         } catch (\Throwable $e) {
@@ -106,40 +166,41 @@ class ExternalClinicSearchService
 
             return [
                 'configured' => true,
+                'provider' => 'overpass',
                 'results' => [],
-                'error' => 'External clinic directory is temporarily unavailable. Showing HOMEOCARE registered doctors.',
+                'error' => 'External OpenStreetMap clinic lookup is temporarily unavailable. Showing HOMEOCARE registered doctors.',
             ];
         }
     }
 
     /**
-     * Remove duplicate external entries and clinics already registered on HOMEOCARE.
+     * Filter by keyword and remove duplicates / already-registered HOMEOCARE clinics.
      *
-     * @param  array<int, array<string, ?string>>  $items
+     * @param  array<int, array<string, mixed>>  $items
      * @param  Collection<int, \App\Models\Doctor>|null  $registeredDoctors
-     * @return array<int, array<string, ?string>>
+     * @return array<int, array<string, mixed>>
      */
-    protected function deduplicate(array $items, ?Collection $registeredDoctors): array
+    protected function deduplicateAndFilter(array $items, string $search, ?Collection $registeredDoctors): array
     {
-        $registeredKeys = collect($registeredDoctors ?? [])
-            ->map(fn ($doc) => strtolower(trim($doc->clinic_name . '|' . $doc->city)))
+        $registeredClinics = collect($registeredDoctors ?? [])
+            ->map(fn ($doc) => strtolower(trim((string) $doc->clinic_name)))
+            ->filter()
             ->all();
 
+        $searchLower = strtolower($search);
         $seen = [];
         $unique = [];
 
         foreach ($items as $item) {
-            $key = strtolower(trim(($item['name'] ?? '') . '|' . ($item['address'] ?? '')));
-            if (isset($seen[$key])) {
+            $nameLower = strtolower(trim((string) ($item['name'] ?? '')));
+            $addressLower = strtolower(trim((string) ($item['address'] ?? '')));
+
+            if ($searchLower !== '' && !str_contains($nameLower, $searchLower) && !str_contains($addressLower, $searchLower)) {
                 continue;
             }
 
-            $clinicNameLower = strtolower(trim($item['name'] ?? ''));
-            $alreadyRegistered = collect($registeredKeys)->contains(
-                fn (string $reg) => $clinicNameLower !== '' && str_starts_with($reg, $clinicNameLower . '|')
-            );
-
-            if ($alreadyRegistered) {
+            $key = $item['external_id'] ?? md5($nameLower . '|' . $addressLower);
+            if (isset($seen[$key]) || in_array($nameLower, $registeredClinics, true)) {
                 continue;
             }
 
@@ -147,6 +208,6 @@ class ExternalClinicSearchService
             $unique[] = $item;
         }
 
-        return $unique;
+        return array_slice($unique, 0, 12);
     }
 }
