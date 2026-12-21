@@ -6,7 +6,10 @@ use App\Mail\AppointmentStatusMail;
 use App\Mail\NchVerificationStatusMail;
 use App\Models\Appointment;
 use App\Models\Doctor;
+use App\Models\DoctorAvailability;
+use App\Models\DoctorUnavailability;
 use App\Models\DoctorVerificationDocument;
+use Carbon\Carbon;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Mail;
@@ -24,7 +27,9 @@ class DoctorDashboard extends Component
 
     public Doctor $doctor;
 
-    public string $activeTab = 'appointments'; // appointments, profile, verification
+    public string $activeTab = 'appointments'; // appointments, availability, profile, verification
+    public string $scheduleView = 'all'; // all, today, daily, weekly, upcoming
+    public string $scheduleDate = '';
     public string $flashMessage = '';
 
     // Editable clinic/practice fields
@@ -38,6 +43,19 @@ class DoctorDashboard extends Component
     public string $consultation_availability = '';
     public ?int $consultation_fee = null;
     public int $experience_years = 5;
+
+    // Availability form fields
+    public ?int $editingAvailabilityId = null;
+    public int $avail_day_of_week = 1;
+    public string $avail_start_time = '16:00';
+    public string $avail_end_time = '20:00';
+    public int $avail_slot_duration = 30;
+    public int $avail_break_minutes = 0;
+    public ?int $avail_max_appointments = null;
+
+    // Unavailable date / holiday fields
+    public string $unavailable_date = '';
+    public string $unavailable_reason = '';
 
     // NCH Verification submission fields
     public string $nch_registration_number = '';
@@ -55,6 +73,8 @@ class DoctorDashboard extends Component
         }
 
         $this->doctor = $doctor;
+        $this->scheduleDate = now(config('app.timezone', 'UTC'))->format('Y-m-d');
+        $this->unavailable_date = now(config('app.timezone', 'UTC'))->addDay()->format('Y-m-d');
         $this->fillProfileFields();
     }
 
@@ -73,6 +93,128 @@ class DoctorDashboard extends Component
         $this->nch_registration_number = $this->doctor->nch_registration_number ?? '';
     }
 
+    public function saveAvailability(): void
+    {
+        $validated = $this->validate([
+            'avail_day_of_week' => 'required|integer|min:0|max:6',
+            'avail_start_time' => 'required|date_format:H:i',
+            'avail_end_time' => 'required|date_format:H:i|after:avail_start_time',
+            'avail_slot_duration' => 'required|integer|in:15,20,30,45,60',
+            'avail_break_minutes' => 'required|integer|min:0|max:60',
+            'avail_max_appointments' => 'nullable|integer|min:1|max:100',
+        ], [
+            'avail_end_time.after' => 'End time must be after start time.',
+            'avail_slot_duration.in' => 'Consultation duration must be 15, 20, 30, 45, or 60 minutes.',
+        ]);
+
+        // Prevent overlapping schedule on the same day
+        $overlap = DoctorAvailability::where('doctor_id', $this->doctor->id)
+            ->where('day_of_week', $validated['avail_day_of_week'])
+            ->when($this->editingAvailabilityId, fn ($q) => $q->where('id', '!=', $this->editingAvailabilityId))
+            ->where('start_time', '<', $validated['avail_end_time'])
+            ->where('end_time', '>', $validated['avail_start_time'])
+            ->exists();
+
+        if ($overlap) {
+            $this->addError('avail_start_time', 'This time range overlaps with an existing schedule on the selected day.');
+            return;
+        }
+
+        $payload = [
+            'doctor_id' => $this->doctor->id,
+            'day_of_week' => $validated['avail_day_of_week'],
+            'start_time' => $validated['avail_start_time'],
+            'end_time' => $validated['avail_end_time'],
+            'slot_duration_minutes' => $validated['avail_slot_duration'],
+            'break_minutes' => $validated['avail_break_minutes'],
+            'max_appointments' => $validated['avail_max_appointments'],
+            'is_active' => true,
+        ];
+
+        if ($this->editingAvailabilityId) {
+            $avail = DoctorAvailability::where('id', $this->editingAvailabilityId)
+                ->where('doctor_id', $this->doctor->id)
+                ->firstOrFail();
+            $avail->update($payload);
+            $this->flashMessage = 'Availability schedule updated.';
+        } else {
+            DoctorAvailability::create($payload);
+            $this->flashMessage = 'Availability schedule added.';
+        }
+
+        $this->cancelEditAvailability();
+    }
+
+    public function editAvailability(int $id): void
+    {
+        $avail = DoctorAvailability::where('id', $id)
+            ->where('doctor_id', $this->doctor->id)
+            ->firstOrFail();
+
+        $this->editingAvailabilityId = $avail->id;
+        $this->avail_day_of_week = $avail->day_of_week;
+        $this->avail_start_time = $avail->start_time;
+        $this->avail_end_time = $avail->end_time;
+        $this->avail_slot_duration = $avail->slot_duration_minutes;
+        $this->avail_break_minutes = $avail->break_minutes;
+        $this->avail_max_appointments = $avail->max_appointments;
+    }
+
+    public function cancelEditAvailability(): void
+    {
+        $this->editingAvailabilityId = null;
+        $this->avail_start_time = '16:00';
+        $this->avail_end_time = '20:00';
+        $this->avail_slot_duration = 30;
+        $this->avail_break_minutes = 0;
+        $this->avail_max_appointments = null;
+    }
+
+    public function toggleAvailability(int $id): void
+    {
+        $avail = DoctorAvailability::where('id', $id)
+            ->where('doctor_id', $this->doctor->id)
+            ->firstOrFail();
+        $avail->update(['is_active' => !$avail->is_active]);
+    }
+
+    public function deleteAvailability(int $id): void
+    {
+        DoctorAvailability::where('id', $id)
+            ->where('doctor_id', $this->doctor->id)
+            ->delete();
+        $this->flashMessage = 'Availability schedule removed.';
+    }
+
+    public function addUnavailability(): void
+    {
+        $validated = $this->validate([
+            'unavailable_date' => 'required|date|after_or_equal:today',
+            'unavailable_reason' => 'nullable|string|max:150',
+        ]);
+
+        DoctorUnavailability::updateOrCreate(
+            [
+                'doctor_id' => $this->doctor->id,
+                'unavailable_date' => $validated['unavailable_date'],
+            ],
+            [
+                'reason' => $validated['unavailable_reason'] ?: 'Clinic Closed / Unavailable',
+            ]
+        );
+
+        $this->unavailable_reason = '';
+        $this->flashMessage = 'Unavailable date / holiday saved.';
+    }
+
+    public function removeUnavailability(int $id): void
+    {
+        DoctorUnavailability::where('id', $id)
+            ->where('doctor_id', $this->doctor->id)
+            ->delete();
+        $this->flashMessage = 'Unavailable date removed.';
+    }
+
     public function updateProfile(): void
     {
         $validated = $this->validate([
@@ -88,7 +230,6 @@ class DoctorDashboard extends Component
             'experience_years' => 'required|integer|min:0|max:70',
         ]);
 
-        // Only update practice details; never allow self-approval or NCH self-verification
         $this->doctor->update($validated);
         $this->doctor->refresh();
         $this->flashMessage = 'Practice profile updated successfully.';
@@ -172,7 +313,12 @@ class DoctorDashboard extends Component
             return;
         }
 
-        $appointment->update(['status' => $status]);
+        $updateData = ['status' => $status];
+        if ($status === 'cancelled') {
+            $updateData['active_slot_key'] = null;
+        }
+
+        $appointment->update($updateData);
 
         if (!empty($appointment->patient_email)) {
             try {
@@ -195,10 +341,37 @@ class DoctorDashboard extends Component
 
     public function render()
     {
-        $appointments = $this->doctor->appointments()->latest()->get();
+        $tz = config('app.timezone', 'UTC');
+        $today = Carbon::now($tz)->toDateString();
+
+        $apptQuery = $this->doctor->appointments();
+
+        match ($this->scheduleView) {
+            'today' => $apptQuery->whereDate('preferred_date', $today),
+            'daily' => $apptQuery->whereDate('preferred_date', $this->scheduleDate ?: $today),
+            'weekly' => $apptQuery->whereBetween('preferred_date', [
+                Carbon::parse($this->scheduleDate ?: $today, $tz)->startOfWeek()->toDateString(),
+                Carbon::parse($this->scheduleDate ?: $today, $tz)->endOfWeek()->toDateString(),
+            ]),
+            'upcoming' => $apptQuery->whereDate('preferred_date', '>=', $today)->where('status', '!=', 'cancelled'),
+            default => null,
+        };
+
+        $appointments = $apptQuery->orderBy('preferred_date')->orderBy('slot_start_time')->get();
+        $todayCount = $this->doctor->appointments()->whereDate('preferred_date', $today)->where('status', '!=', 'cancelled')->count();
+
+        $availabilities = $this->doctor->availabilities()->orderBy('day_of_week')->orderBy('start_time')->get();
+        $unavailabilities = $this->doctor->unavailabilities()->orderBy('unavailable_date')->get();
         $documents = $this->doctor->verificationDocuments()->latest()->get();
         $cities = ['Karachi', 'Lahore', 'Islamabad', 'Rawalpindi', 'Faisalabad', 'Multan', 'Peshawar', 'Quetta', 'Sialkot', 'Gujranwala'];
 
-        return view('livewire.doctor-dashboard', compact('appointments', 'documents', 'cities'));
+        return view('livewire.doctor-dashboard', compact(
+            'appointments',
+            'todayCount',
+            'availabilities',
+            'unavailabilities',
+            'documents',
+            'cities'
+        ));
     }
 }

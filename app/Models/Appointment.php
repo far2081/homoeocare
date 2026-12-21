@@ -15,6 +15,9 @@ class Appointment extends Model
         'patient_email',
         'preferred_date',
         'preferred_time',
+        'slot_start_time',
+        'slot_end_time',
+        'active_slot_key',
         'notes',
         'status',
     ];

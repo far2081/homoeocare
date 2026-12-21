@@ -72,7 +72,10 @@
     {{-- Tabs --}}
     <div class="flex flex-wrap gap-2 border-b border-[#123F3B]/10 pb-3">
         <button type="button" wire:click="$set('activeTab', 'appointments')" class="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer {{ $activeTab === 'appointments' ? 'bg-[#123F3B] text-white' : 'bg-white text-[#123F3B] border border-[#123F3B]/15' }}">
-            Appointment Requests ({{ $appointments->count() }})
+            Schedule & Appointments ({{ $appointments->count() }})
+        </button>
+        <button type="button" wire:click="$set('activeTab', 'availability')" class="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer {{ $activeTab === 'availability' ? 'bg-[#123F3B] text-white' : 'bg-white text-[#123F3B] border border-[#123F3B]/15' }}">
+            Availability & Holidays
         </button>
         <button type="button" wire:click="$set('activeTab', 'profile')" class="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer {{ $activeTab === 'profile' ? 'bg-[#123F3B] text-white' : 'bg-white text-[#123F3B] border border-[#123F3B]/15' }}">
             Edit Practice Profile
@@ -83,6 +86,28 @@
     </div>
 
     @if($activeTab === 'appointments')
+        <div class="bg-white rounded-2xl p-4 border border-[#123F3B]/10 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div class="flex flex-wrap gap-2">
+                @foreach([
+                    'all' => 'All',
+                    'today' => "Today ({$todayCount})",
+                    'daily' => 'Daily View',
+                    'weekly' => 'Weekly View',
+                    'upcoming' => 'Upcoming',
+                ] as $key => $label)
+                    <button type="button" wire:click="$set('scheduleView', '{{ $key }}')" class="px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer {{ $scheduleView === $key ? 'bg-[#16766D] text-white' : 'bg-[#F7F5EF] text-[#123F3B] hover:bg-[#123F3B]/10' }}">
+                        {{ $label }}
+                    </button>
+                @endforeach
+            </div>
+
+            @if(in_array($scheduleView, ['daily', 'weekly'], true))
+                <div class="flex items-center gap-2">
+                    <label class="text-xs font-semibold text-[#123F3B]">Reference Date:</label>
+                    <input type="date" wire:model.live="scheduleDate" class="rounded-xl border border-[#123F3B]/20 px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[#16766D]">
+                </div>
+            @endif
+        </div>
         <div class="bg-white rounded-2xl border border-[#123F3B]/10 shadow-sm overflow-x-auto">
             <table class="w-full text-left border-collapse">
                 <thead>
@@ -134,6 +159,130 @@
                     @endforelse
                 </tbody>
             </table>
+        </div>
+    @elseif($activeTab === 'availability')
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            {{-- Weekly Working Hours --}}
+            <div class="lg:col-span-7 space-y-6">
+                <div class="bg-white rounded-3xl p-6 border border-[#123F3B]/10 shadow-sm">
+                    <h2 class="text-lg font-bold text-[#123F3B]">{{ $editingAvailabilityId ? 'Edit Working Hours' : 'Add Weekly Working Hours' }}</h2>
+                    <p class="text-xs text-[#263632]/70 mt-1">Configure working days, consultation duration, breaks, and daily limits ({{ config('app.timezone', 'UTC') }}).</p>
+
+                    <form wire:submit="saveAvailability" class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-[#123F3B] mb-1">Day of Week *</label>
+                            <select wire:model="avail_day_of_week" class="w-full rounded-xl border border-[#123F3B]/20 bg-[#F7F5EF]/40 px-3.5 py-2 text-sm">
+                                @foreach(\App\Models\DoctorAvailability::DAYS as $num => $name)
+                                    <option value="{{ $num }}">{{ $name }}</option>
+                                @endforeach
+                            </select>
+                            @error('avail_day_of_week') <span class="text-xs text-red-600 mt-1 block">{{ $message }}</span> @enderror
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-[#123F3B] mb-1">Consultation Duration *</label>
+                            <select wire:model="avail_slot_duration" class="w-full rounded-xl border border-[#123F3B]/20 bg-[#F7F5EF]/40 px-3.5 py-2 text-sm">
+                                @foreach([15, 20, 30, 45, 60] as $mins)
+                                    <option value="{{ $mins }}">{{ $mins }} minutes</option>
+                                @endforeach
+                            </select>
+                            @error('avail_slot_duration') <span class="text-xs text-red-600 mt-1 block">{{ $message }}</span> @enderror
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-[#123F3B] mb-1">Start Time *</label>
+                            <input type="time" wire:model="avail_start_time" class="w-full rounded-xl border border-[#123F3B]/20 bg-[#F7F5EF]/40 px-3.5 py-2 text-sm">
+                            @error('avail_start_time') <span class="text-xs text-red-600 mt-1 block">{{ $message }}</span> @enderror
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-[#123F3B] mb-1">End Time *</label>
+                            <input type="time" wire:model="avail_end_time" class="w-full rounded-xl border border-[#123F3B]/20 bg-[#F7F5EF]/40 px-3.5 py-2 text-sm">
+                            @error('avail_end_time') <span class="text-xs text-red-600 mt-1 block">{{ $message }}</span> @enderror
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-[#123F3B] mb-1">Break Between Slots (mins)</label>
+                            <input type="number" wire:model="avail_break_minutes" min="0" max="60" class="w-full rounded-xl border border-[#123F3B]/20 bg-[#F7F5EF]/40 px-3.5 py-2 text-sm">
+                            @error('avail_break_minutes') <span class="text-xs text-red-600 mt-1 block">{{ $message }}</span> @enderror
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-[#123F3B] mb-1">Max Appointments / Day (Optional)</label>
+                            <input type="number" wire:model="avail_max_appointments" min="1" max="100" placeholder="Unlimited" class="w-full rounded-xl border border-[#123F3B]/20 bg-[#F7F5EF]/40 px-3.5 py-2 text-sm">
+                            @error('avail_max_appointments') <span class="text-xs text-red-600 mt-1 block">{{ $message }}</span> @enderror
+                        </div>
+
+                        <div class="sm:col-span-2 flex justify-end gap-2 pt-2">
+                            @if($editingAvailabilityId)
+                                <button type="button" wire:click="cancelEditAvailability" class="px-4 py-2 rounded-xl border border-[#123F3B]/20 text-xs font-semibold text-[#123F3B] cursor-pointer">Cancel</button>
+                            @endif
+                            <button type="submit" class="px-5 py-2.5 rounded-xl bg-[#123F3B] text-white text-xs font-semibold hover:bg-[#16766D] cursor-pointer">
+                                {{ $editingAvailabilityId ? 'Update Schedule' : 'Add Schedule' }}
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="bg-white rounded-3xl p-6 border border-[#123F3B]/10 shadow-sm">
+                    <h3 class="text-sm font-bold text-[#123F3B] mb-3">Configured Weekly Schedule</h3>
+                    @forelse($availabilities as $avail)
+                        <div class="flex flex-wrap items-center justify-between gap-3 py-3 border-b border-[#123F3B]/10 last:border-0 text-xs">
+                            <div>
+                                <span class="font-bold text-[#123F3B]">{{ $avail->day_name }}</span>
+                                <span class="ml-2 text-[#16766D] font-semibold">{{ $avail->start_time }} – {{ $avail->end_time }}</span>
+                                <span class="ml-2 text-[#263632]/70">({{ $avail->slot_duration_minutes }}m slot, {{ $avail->break_minutes }}m break{{ $avail->max_appointments ? ', max ' . $avail->max_appointments . '/day' : '' }})</span>
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" wire:click="toggleAvailability({{ $avail->id }})" class="px-2.5 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer {{ $avail->is_active ? 'border-[#16766D]/30 text-[#16766D]' : 'border-stone-300 text-stone-500' }}">
+                                    {{ $avail->is_active ? 'Active' : 'Paused' }}
+                                </button>
+                                <button type="button" wire:click="editAvailability({{ $avail->id }})" class="px-2.5 py-1 rounded-lg bg-[#F7F5EF] text-[#123F3B] text-[11px] font-semibold cursor-pointer">Edit</button>
+                                <button type="button" wire:click="deleteAvailability({{ $avail->id }})" class="px-2.5 py-1 rounded-lg bg-red-50 text-red-700 text-[11px] font-semibold cursor-pointer">Delete</button>
+                            </div>
+                        </div>
+                    @empty
+                        <p class="text-xs text-[#263632]/70">No custom weekly schedule configured yet (default 16:00–20:00 slots apply until you add your hours).</p>
+                    @endforelse
+                </div>
+            </div>
+
+            {{-- Holidays & Unavailable Dates --}}
+            <div class="lg:col-span-5 space-y-6">
+                <div class="bg-white rounded-3xl p-6 border border-[#123F3B]/10 shadow-sm">
+                    <h2 class="text-lg font-bold text-[#123F3B]">Holidays & Unavailable Dates</h2>
+                    <p class="text-xs text-[#263632]/70 mt-1">Block specific dates for holidays or clinic closures.</p>
+
+                    <form wire:submit="addUnavailability" class="mt-4 space-y-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-[#123F3B] mb-1">Date *</label>
+                            <input type="date" wire:model="unavailable_date" min="{{ now(config('app.timezone', 'UTC'))->format('Y-m-d') }}" class="w-full rounded-xl border border-[#123F3B]/20 bg-[#F7F5EF]/40 px-3.5 py-2 text-sm">
+                            @error('unavailable_date') <span class="text-xs text-red-600 mt-1 block">{{ $message }}</span> @enderror
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-[#123F3B] mb-1">Reason (Optional)</label>
+                            <input type="text" wire:model="unavailable_reason" placeholder="e.g. Eid Holiday, Conference" class="w-full rounded-xl border border-[#123F3B]/20 bg-[#F7F5EF]/40 px-3.5 py-2 text-sm">
+                        </div>
+                        <button type="submit" class="w-full py-2.5 rounded-xl bg-[#123F3B] text-white text-xs font-semibold hover:bg-[#16766D] cursor-pointer">
+                            Mark Date Unavailable
+                        </button>
+                    </form>
+
+                    <div class="mt-5 pt-4 border-t border-[#123F3B]/10 space-y-2">
+                        @forelse($unavailabilities as $unavail)
+                            <div class="flex items-center justify-between text-xs py-1.5">
+                                <div>
+                                    <span class="font-semibold text-[#123F3B]">{{ $unavail->unavailable_date->format('M d, Y') }}</span>
+                                    <span class="text-[#263632]/70 ml-1">&mdash; {{ $unavail->reason }}</span>
+                                </div>
+                                <button type="button" wire:click="removeUnavailability({{ $unavail->id }})" class="text-red-600 font-semibold hover:underline cursor-pointer">Remove</button>
+                            </div>
+                        @empty
+                            <p class="text-xs text-[#263632]/65">No blocked dates.</p>
+                        @endforelse
+                    </div>
+                </div>
+            </div>
         </div>
     @elseif($activeTab === 'profile')
         <div class="bg-white rounded-3xl p-6 sm:p-8 border border-[#123F3B]/10 shadow-sm">

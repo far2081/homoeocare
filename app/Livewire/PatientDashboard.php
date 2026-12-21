@@ -71,7 +71,10 @@ class PatientDashboard extends Component
             return;
         }
 
-        $appointment->update(['status' => 'cancelled']);
+        $appointment->update([
+            'status' => 'cancelled',
+            'active_slot_key' => null,
+        ]);
         $this->errorMessage = '';
         $this->flashMessage = "Appointment with {$appointment->doctor?->full_name} has been cancelled.";
     }

@@ -24,9 +24,12 @@ class AdminDashboard extends Component
 
     public string $search = '';
     public string $statusFilter = 'all';
+    public string $appointmentSearch = '';
+    public string $appointmentStatusFilter = 'all';
     public string $activeTab = 'doctors'; // doctors, appointments, messages
 
     public ?int $viewingDoctorId = null;
+    public ?int $viewingAppointmentId = null;
     public string $adminNotes = '';
     public string $verificationReason = '';
     public string $flashMessage = '';
@@ -68,9 +71,15 @@ class AdminDashboard extends Component
     public function closeModal(): void
     {
         $this->viewingDoctorId = null;
+        $this->viewingAppointmentId = null;
         $this->adminNotes = '';
         $this->verificationReason = '';
         $this->resetErrorBag('verificationReason');
+    }
+
+    public function viewAppointment(int $id): void
+    {
+        $this->viewingAppointmentId = Appointment::findOrFail($id)->id;
     }
 
     public function saveNotes(): void
@@ -231,9 +240,50 @@ class AdminDashboard extends Component
         $selectedDoctor = $this->viewingDoctorId
             ? Doctor::with('verificationDocuments')->find($this->viewingDoctorId)
             : null;
-        $appointments = Appointment::with('doctor')->latest()->take(20)->get();
+        $selectedAppointment = $this->viewingAppointmentId
+            ? Appointment::with('doctor')->find($this->viewingAppointmentId)
+            : null;
+
+        $apptQuery = Appointment::with('doctor');
+
+        if ($this->appointmentSearch !== '') {
+            $term = '%' . trim($this->appointmentSearch) . '%';
+            $apptQuery->where(function ($q) use ($term) {
+                $q->where('patient_name', 'like', $term)
+                  ->orWhere('preferred_date', 'like', $term)
+                  ->orWhereHas('doctor', function ($dq) use ($term) {
+                      $dq->where('full_name', 'like', $term)
+                         ->orWhere('clinic_name', 'like', $term);
+                  });
+            });
+        }
+
+        if ($this->appointmentStatusFilter !== 'all') {
+            $apptQuery->where('status', $this->appointmentStatusFilter);
+        }
+
+        $appointments = $apptQuery->orderByDesc('preferred_date')->latest()->take(50)->get();
+
+        // Detect any scheduling conflicts (same doctor_id + preferred_date + slot_start_time with >1 active booking)
+        $conflictKeys = Appointment::whereIn('status', ['requested', 'confirmed'])
+            ->whereNotNull('slot_start_time')
+            ->selectRaw('doctor_id, preferred_date, slot_start_time, COUNT(*) as cnt')
+            ->groupBy('doctor_id', 'preferred_date', 'slot_start_time')
+            ->having('cnt', '>', 1)
+            ->get()
+            ->map(fn ($r) => $r->doctor_id . '|' . \Carbon\Carbon::parse($r->preferred_date)->toDateString() . '|' . $r->slot_start_time)
+            ->all();
+
         $messages = ContactMessage::latest()->take(20)->get();
 
-        return view('livewire.admin-dashboard', compact('stats', 'doctors', 'selectedDoctor', 'appointments', 'messages'));
+        return view('livewire.admin-dashboard', compact(
+            'stats',
+            'doctors',
+            'selectedDoctor',
+            'selectedAppointment',
+            'appointments',
+            'conflictKeys',
+            'messages'
+        ));
     }
 }

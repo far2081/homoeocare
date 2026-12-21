@@ -149,7 +149,10 @@
                             <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
                         </div>
                         <h3 class="text-xl font-bold text-[#123F3B]">Appointment Request Sent</h3>
-                        <p class="text-sm text-[#263632]/75">Your request for <strong>{{ $doctor->full_name }}</strong> has been recorded. The clinic will contact you to confirm your slot.</p>
+                        <p class="text-sm text-[#263632]/75">
+                            Your request for <strong>{{ $doctor->full_name }}</strong> on <strong>{{ $bookedSummary }}</strong> has been recorded with status
+                            <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-semibold">Pending Confirmation</span>.
+                        </p>
                         <button type="button" wire:click="$set('showAppointmentModal', false)" class="px-6 py-2.5 rounded-xl bg-[#123F3B] text-white text-sm font-semibold cursor-pointer">
                             Done
                         </button>
@@ -158,7 +161,48 @@
                     <h3 class="text-xl font-bold text-[#123F3B]">Request Appointment</h3>
                     <p class="text-xs text-[#263632]/70 mt-1">With {{ $doctor->full_name }} &bull; {{ $doctor->clinic_name }}</p>
 
-                    <form wire:submit="submitAppointment" class="mt-5 space-y-4">
+                    @if($bookingError)
+                        <div class="mt-4 p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-medium">
+                            {{ $bookingError }}
+                        </div>
+                    @endif
+
+                    <form wire:submit="submitAppointment" class="mt-5 space-y-4 max-h-[75vh] overflow-y-auto pr-1">
+                        <div>
+                            <label class="block text-xs font-semibold text-[#123F3B] mb-1">1. Select Date *</label>
+                            <input type="date" wire:model.live="preferred_date" min="{{ now(config('app.timezone', 'UTC'))->format('Y-m-d') }}" class="w-full rounded-xl border border-[#123F3B]/20 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#16766D]">
+                            @error('preferred_date') <span class="text-xs text-red-600 mt-1 block">{{ $message }}</span> @enderror
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-[#123F3B] mb-1.5">2. Select Available Time Slot ({{ config('app.timezone', 'UTC') }}) *</label>
+                            @if(empty($slotData['slots']))
+                                <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800">
+                                    {{ $slotData['unavailable_reason'] ?? 'No available slots on this date.' }}
+                                </div>
+                            @else
+                                @if($slotData['unavailable_reason'])
+                                    <div class="mb-2 p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800">
+                                        {{ $slotData['unavailable_reason'] }}
+                                    </div>
+                                @endif
+                                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                                    @foreach($slotData['slots'] as $slot)
+                                        @if($slot['is_available'])
+                                            <button type="button" wire:click="selectSlot('{{ $slot['start'] }}')" class="px-2.5 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer {{ $slot_start_time === $slot['start'] ? 'bg-[#123F3B] text-white border-[#123F3B]' : 'bg-[#F7F5EF]/60 text-[#123F3B] border-[#123F3B]/15 hover:border-[#16766D]' }}">
+                                                {{ $slot['label'] }}
+                                            </button>
+                                        @else
+                                            <span class="px-2.5 py-2 rounded-xl text-[11px] font-medium border border-stone-200 bg-stone-100 text-stone-400 text-center line-through">
+                                                {{ $slot['label'] }}
+                                            </span>
+                                        @endif
+                                    @endforeach
+                                </div>
+                            @endif
+                            @error('slot_start_time') <span class="text-xs text-red-600 mt-1 block">{{ $message }}</span> @enderror
+                        </div>
+
                         <div>
                             <label class="block text-xs font-semibold text-[#123F3B] mb-1">Patient Full Name *</label>
                             <input type="text" wire:model="patient_name" class="w-full rounded-xl border border-[#123F3B]/20 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#16766D]" placeholder="e.g. Muhammad Ali">
@@ -178,28 +222,12 @@
                             </div>
                         </div>
 
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            <div>
-                                <label class="block text-xs font-semibold text-[#123F3B] mb-1">Preferred Date *</label>
-                                <input type="date" wire:model="preferred_date" class="w-full rounded-xl border border-[#123F3B]/20 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#16766D]">
-                                @error('preferred_date') <span class="text-xs text-red-600 mt-1 block">{{ $message }}</span> @enderror
-                            </div>
-                            <div>
-                                <label class="block text-xs font-semibold text-[#123F3B] mb-1">Preferred Time</label>
-                                <select wire:model="preferred_time" class="w-full rounded-xl border border-[#123F3B]/20 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#16766D]">
-                                    <option>Morning (11:00 AM – 2:00 PM)</option>
-                                    <option>Afternoon (2:00 PM – 5:00 PM)</option>
-                                    <option>Evening (5:00 PM – 8:00 PM)</option>
-                                </select>
-                            </div>
-                        </div>
-
                         <div>
                             <label class="block text-xs font-semibold text-[#123F3B] mb-1">Reason / Notes (Optional)</label>
                             <textarea wire:model="notes" rows="2" class="w-full rounded-xl border border-[#123F3B]/20 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#16766D]" placeholder="Brief description of symptoms or inquiry"></textarea>
                         </div>
 
-                        <button type="submit" class="w-full py-3 rounded-xl bg-[#16766D] text-white text-sm font-semibold hover:bg-[#123F3B] transition-colors cursor-pointer">
+                        <button type="submit" @disabled(empty($slotData['available'])) class="w-full py-3 rounded-xl bg-[#16766D] text-white text-sm font-semibold hover:bg-[#123F3B] disabled:opacity-50 transition-colors cursor-pointer">
                             Confirm Appointment Request
                         </button>
                     </form>

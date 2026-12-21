@@ -172,32 +172,64 @@
             {{ $doctors->links() }}
         </div>
     @elseif($activeTab === 'appointments')
+        <div class="bg-white rounded-2xl p-4 border border-[#123F3B]/10 shadow-sm flex flex-col md:flex-row gap-4 justify-between">
+            <input type="text" wire:model.live.debounce.300ms="appointmentSearch" placeholder="Search by patient, doctor, clinic, or YYYY-MM-DD..." class="w-full md:w-96 rounded-xl border border-[#123F3B]/20 bg-[#F7F5EF]/50 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#16766D]">
+
+            <div class="flex flex-wrap gap-2">
+                @foreach(['all' => 'All', 'requested' => 'Requested', 'confirmed' => 'Confirmed', 'cancelled' => 'Cancelled', 'completed' => 'Completed'] as $key => $label)
+                    <button type="button" wire:click="$set('appointmentStatusFilter', '{{ $key }}')" class="px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer {{ $appointmentStatusFilter === $key ? 'bg-[#16766D] text-white' : 'bg-[#F7F5EF] text-[#123F3B] hover:bg-[#123F3B]/10' }}">
+                        {{ $label }}
+                    </button>
+                @endforeach
+            </div>
+        </div>
+
         <div class="bg-white rounded-2xl border border-[#123F3B]/10 shadow-sm overflow-x-auto">
             <table class="w-full text-left border-collapse">
                 <thead>
                     <tr class="border-b border-[#123F3B]/10 bg-[#F7F5EF]/70 text-[11px] font-semibold uppercase tracking-wider text-[#123F3B]/75">
                         <th class="py-3.5 px-4">Patient</th>
-                        <th class="py-3.5 px-4">Doctor</th>
-                        <th class="py-3.5 px-4">Preferred Date & Time</th>
-                        <th class="py-3.5 px-4">Notes</th>
-                        <th class="py-3.5 px-4">Submitted</th>
+                        <th class="py-3.5 px-4">Doctor & Clinic</th>
+                        <th class="py-3.5 px-4">Date & Slot</th>
+                        <th class="py-3.5 px-4">Status</th>
+                        <th class="py-3.5 px-4 text-right">Details</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-[#123F3B]/10 text-sm">
                     @forelse($appointments as $appt)
-                        <tr>
+                        @php
+                            $rowKey = $appt->doctor_id . '|' . $appt->preferred_date->toDateString() . '|' . $appt->slot_start_time;
+                            $hasConflict = $appt->slot_start_time && in_array($rowKey, $conflictKeys, true);
+                        @endphp
+                        <tr class="hover:bg-[#F7F5EF]/40">
                             <td class="py-3.5 px-4">
                                 <div class="font-semibold text-[#123F3B]">{{ $appt->patient_name }}</div>
                                 <div class="text-xs text-[#263632]/70">{{ $appt->patient_phone }}</div>
                             </td>
-                            <td class="py-3.5 px-4 text-xs font-medium text-[#16766D]">{{ $appt->doctor?->full_name ?? 'N/A' }}</td>
-                            <td class="py-3.5 px-4 text-xs">{{ $appt->preferred_date->format('M d, Y') }} &bull; {{ $appt->preferred_time }}</td>
-                            <td class="py-3.5 px-4 text-xs text-[#263632]/75">{{ $appt->notes ?: '—' }}</td>
-                            <td class="py-3.5 px-4 text-xs text-[#263632]/65">{{ $appt->created_at->diffForHumans() }}</td>
+                            <td class="py-3.5 px-4 text-xs">
+                                <div class="font-semibold text-[#16766D]">{{ $appt->doctor?->full_name ?? 'N/A' }}</div>
+                                <div class="text-[#263632]/70">{{ $appt->doctor?->clinic_name }}</div>
+                            </td>
+                            <td class="py-3.5 px-4 text-xs">
+                                <div>{{ $appt->preferred_date->format('M d, Y') }} &bull; {{ $appt->preferred_time }}</div>
+                                @if($hasConflict)
+                                    <span class="inline-block mt-1 px-2 py-0.5 rounded bg-red-100 text-red-700 text-[10px] font-semibold">Conflict Detected</span>
+                                @endif
+                            </td>
+                            <td class="py-3.5 px-4">
+                                <span class="px-2.5 py-1 rounded-full text-xs font-semibold {{ $appt->status === 'confirmed' ? 'bg-[#16766D]/15 text-[#16766D]' : ($appt->status === 'cancelled' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-800') }}">
+                                    {{ ucfirst($appt->status) }}
+                                </span>
+                            </td>
+                            <td class="py-3.5 px-4 text-right">
+                                <button type="button" wire:click="viewAppointment({{ $appt->id }})" class="px-3 py-1.5 rounded-lg border border-[#123F3B]/20 text-xs font-semibold text-[#123F3B] hover:bg-[#F7F5EF] cursor-pointer">
+                                    View
+                                </button>
+                            </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5" class="py-10 text-center text-sm text-[#263632]/70">No appointment requests yet.</td>
+                            <td colspan="5" class="py-10 text-center text-sm text-[#263632]/70">No appointments match your filter.</td>
                         </tr>
                     @endforelse
                 </tbody>
@@ -340,6 +372,27 @@
                         {{ $selectedDoctor->is_featured ? 'Remove from Featured' : 'Feature on Homepage' }}
                     </button>
                 </div>
+            </div>
+        </div>
+    @endif
+
+    {{-- View Appointment Details Modal --}}
+    @if($selectedAppointment)
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+            <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border border-[#123F3B]/15 relative">
+                <button type="button" wire:click="closeModal" class="absolute top-4 right-4 p-2 rounded-lg text-[#263632]/60 hover:bg-[#F7F5EF] cursor-pointer">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+                <h2 class="text-xl font-bold text-[#123F3B]">Appointment #{{ $selectedAppointment->id }}</h2>
+                <dl class="mt-4 space-y-2.5 text-sm bg-[#F7F5EF]/70 p-4 rounded-2xl border border-[#123F3B]/10">
+                    <div><dt class="text-xs text-[#263632]/65">Patient</dt><dd class="font-semibold text-[#123F3B]">{{ $selectedAppointment->patient_name }} ({{ $selectedAppointment->patient_phone }})</dd></div>
+                    <div><dt class="text-xs text-[#263632]/65">Doctor & Clinic</dt><dd class="font-medium text-[#16766D]">{{ $selectedAppointment->doctor?->full_name }} &mdash; {{ $selectedAppointment->doctor?->clinic_name }}</dd></div>
+                    <div><dt class="text-xs text-[#263632]/65">Date & Slot</dt><dd class="font-medium text-[#123F3B]">{{ $selectedAppointment->preferred_date->format('M d, Y') }} &bull; {{ $selectedAppointment->preferred_time }}</dd></div>
+                    <div><dt class="text-xs text-[#263632]/65">Status</dt><dd class="font-semibold">{{ ucfirst($selectedAppointment->status) }}</dd></div>
+                    @if($selectedAppointment->notes)
+                        <div><dt class="text-xs text-[#263632]/65">Notes</dt><dd>{{ $selectedAppointment->notes }}</dd></div>
+                    @endif
+                </dl>
             </div>
         </div>
     @endif
