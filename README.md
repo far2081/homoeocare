@@ -21,6 +21,10 @@ HOMEOCARE Pakistan is a Pakistan-wide Homeopathic Healthcare Network MVP connect
   - Separate NCH verification status management (`unverified`, `pending_review`, `verified`) — listing approval never automatically marks NCH registration as verified.
   - View submitted patient appointment requests and contact inquiries.
 
+- **Transactional Email Notifications**
+  - Synchronous, cPanel-friendly Laravel Mail notifications for new appointment requests (to doctor), appointment confirmation/cancellation (to patient), and application approval/rejection (to doctor).
+  - Duplicate-safe and resilient to missing patient email addresses.
+
 ---
 
 ## Technology Stack
@@ -102,5 +106,4 @@ HOMEOCARE Pakistan is a Pakistan-wide Homeopathic Healthcare Network MVP connect
 ## Current MVP Limitations
 
 - Uses SQLite by default for local demonstration; production deployments should configure PostgreSQL or MySQL.
-- Automated email/SMS notifications for appointments and application status changes are not yet integrated.
 - NCH registration verification is manually managed by administrators; no external NCH API integration exists.

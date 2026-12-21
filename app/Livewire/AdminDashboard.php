@@ -2,12 +2,14 @@
 
 namespace App\Livewire;
 
+use App\Mail\DoctorApplicationStatusMail;
 use App\Models\Appointment;
 use App\Models\Clinic;
 use App\Models\ContactMessage;
 use App\Models\Doctor;
 use App\Models\MedicalStore;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Mail;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -64,15 +66,37 @@ class AdminDashboard extends Component
     public function approveDoctor(int $id): void
     {
         $doctor = Doctor::findOrFail($id);
+        $wasApproved = $doctor->application_status === 'approved';
+
         // Approving listing does NOT alter NCH verification status — kept strictly separate
         $doctor->update(['application_status' => 'approved']);
+
+        if (!$wasApproved && !empty($doctor->email)) {
+            try {
+                Mail::to($doctor->email)->send(new DoctorApplicationStatusMail($doctor));
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
         $this->flashMessage = "Application approved for {$doctor->full_name}. NCH verification remains '{$doctor->nch_verification_status}'.";
     }
 
     public function rejectDoctor(int $id): void
     {
         $doctor = Doctor::findOrFail($id);
+        $wasRejected = $doctor->application_status === 'rejected';
+
         $doctor->update(['application_status' => 'rejected']);
+
+        if (!$wasRejected && !empty($doctor->email)) {
+            try {
+                Mail::to($doctor->email)->send(new DoctorApplicationStatusMail($doctor));
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
         $this->flashMessage = "Application rejected for {$doctor->full_name}.";
     }
 

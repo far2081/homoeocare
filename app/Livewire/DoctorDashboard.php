@@ -2,9 +2,11 @@
 
 namespace App\Livewire;
 
+use App\Mail\AppointmentStatusMail;
 use App\Models\Appointment;
 use App\Models\Doctor;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Mail;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -88,7 +90,20 @@ class DoctorDashboard extends Component
             ->where('doctor_id', $this->doctor->id)
             ->firstOrFail();
 
+        if ($appointment->status === $status) {
+            return;
+        }
+
         $appointment->update(['status' => $status]);
+
+        if (!empty($appointment->patient_email)) {
+            try {
+                Mail::to($appointment->patient_email)->send(new AppointmentStatusMail($appointment->load('doctor')));
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
         $this->flashMessage = "Appointment for {$appointment->patient_name} marked as {$status}.";
     }
 

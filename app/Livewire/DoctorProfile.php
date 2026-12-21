@@ -2,8 +2,10 @@
 
 namespace App\Livewire;
 
+use App\Mail\AppointmentRequestedMail;
 use App\Models\Appointment;
 use App\Models\Doctor;
+use Illuminate\Support\Facades\Mail;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 
@@ -48,7 +50,7 @@ class DoctorProfile extends Component
             'notes' => 'nullable|string|max:500',
         ]);
 
-        Appointment::create([
+        $appointment = Appointment::create([
             'doctor_id' => $this->doctor->id,
             'patient_name' => $validated['patient_name'],
             'patient_phone' => $validated['patient_phone'],
@@ -58,6 +60,14 @@ class DoctorProfile extends Component
             'notes' => $validated['notes'] ?: null,
             'status' => 'requested',
         ]);
+
+        if (!empty($this->doctor->email)) {
+            try {
+                Mail::to($this->doctor->email)->send(new AppointmentRequestedMail($appointment->load('doctor')));
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
 
         $this->reset(['patient_name', 'patient_phone', 'patient_email', 'notes']);
         $this->appointmentSubmitted = true;
