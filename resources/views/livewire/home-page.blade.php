@@ -133,6 +133,20 @@
             <p class="mt-3 text-sm sm:text-base text-[#263632]/75">A structured workflow designed to help Pakistani families find trusted homeopathic care in minutes.</p>
         </div>
 
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center mb-12">
+            <div class="lg:col-span-7 overflow-hidden rounded-3xl shadow-md border border-[#123F3B]/10 bg-white">
+                <img src="{{ asset('images/hero-consultation.jpg') }}" alt="Homeopathic doctor consulting with a patient in a calm modern clinic" class="w-full h-72 sm:h-96 object-cover" loading="lazy">
+            </div>
+            <div class="lg:col-span-5 grid grid-cols-1 gap-5">
+                <div class="overflow-hidden rounded-2xl shadow-sm border border-[#123F3B]/10 bg-white">
+                    <img src="{{ asset('images/patient-care.jpg') }}" alt="Doctor managing patient appointment schedule on a tablet" class="w-full h-44 object-cover" loading="lazy">
+                </div>
+                <div class="overflow-hidden rounded-2xl shadow-sm border border-[#123F3B]/10 bg-white">
+                    <img src="{{ asset('images/homeopathic-remedies.jpg') }}" alt="Classical homeopathic remedies and botanical preparations" class="w-full h-44 object-cover" loading="lazy">
+                </div>
+            </div>
+        </div>
+
         <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
             <div class="bg-white rounded-2xl p-7 border border-[#123F3B]/10 shadow-sm">
                 <div class="w-10 h-10 rounded-full bg-[#123F3B] text-[#C5A66A] font-bold text-sm flex items-center justify-center mb-5">01</div>

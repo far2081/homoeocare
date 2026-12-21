@@ -158,9 +158,15 @@
                 </div>
             </div>
 
-            <div class="mt-12 pt-8 border-t border-white/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-white/65">
-                <p>&copy; {{ date('Y') }} HOMEOCARE Pakistan. MVP Demonstration Build.</p>
-                <p>Sample records are clearly marked as Demo Data. NCH registration verification is managed separately by administrators.</p>
+            <div class="mt-12 pt-8 border-t border-white/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-white/75">
+                <div>
+                    <p>&copy; {{ date('Y') }} {{ $siteSettings['platform_name'] }}.</p>
+                    <p class="mt-1 text-white/65">Sample records are clearly marked as Demo Data. NCH registration verification is managed separately by administrators.</p>
+                </div>
+                <div class="text-left sm:text-right">
+                    <p class="font-semibold text-white">Created by farhana Aamir</p>
+                    <a href="mailto:farzunmir@gmail.com" class="text-[#C5A66A] hover:underline">farzunmir@gmail.com</a>
+                </div>
             </div>
         </div>
     </footer>

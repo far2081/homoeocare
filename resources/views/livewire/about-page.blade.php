@@ -8,6 +8,15 @@
     </div>
 
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="overflow-hidden rounded-3xl border border-[#123F3B]/10 shadow-sm bg-white">
+            <img src="{{ asset('images/hero-consultation.jpg') }}" alt="Compassionate homeopathic consultation in a modern clinic" class="w-full h-64 object-cover" loading="lazy">
+        </div>
+        <div class="overflow-hidden rounded-3xl border border-[#123F3B]/10 shadow-sm bg-white">
+            <img src="{{ asset('images/homeopathic-remedies.jpg') }}" alt="Natural homeopathic remedies and consultation notes" class="w-full h-64 object-cover" loading="lazy">
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div class="bg-white rounded-2xl p-7 border border-[#123F3B]/10 shadow-sm">
             <h2 class="text-lg font-bold text-[#123F3B]">Our Mission</h2>
             <p class="mt-2.5 text-sm text-[#263632]/80 leading-relaxed">
