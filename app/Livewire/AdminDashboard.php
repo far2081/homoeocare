@@ -9,8 +9,14 @@ use App\Models\Clinic;
 use App\Models\ContactMessage;
 use App\Models\Doctor;
 use App\Models\DoctorReview;
+use App\Models\DoctorSubscription;
 use App\Models\MedicalStore;
+use App\Models\PaymentMethod;
 use App\Models\ReviewReport;
+use App\Models\SubscriptionPayment;
+use App\Models\SubscriptionPlan;
+use App\Models\SubscriptionSetting;
+use App\Services\SubscriptionService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Mail;
 use Livewire\Attributes\Layout;
@@ -35,16 +41,42 @@ class AdminDashboard extends Component
     public ?int $viewingDoctorId = null;
     public ?int $viewingAppointmentId = null;
     public ?int $viewingReviewId = null;
+    public ?int $viewingPaymentId = null;
     public string $adminNotes = '';
     public string $verificationReason = '';
     public string $moderationReason = '';
+    public string $paymentRejectionReason = '';
     public string $flashMessage = '';
+
+    // Subscription Plan Management fields
+    public ?int $editingPlanId = null;
+    public string $planName = '';
+    public string $planDescription = '';
+    public int $planPricePkr = 2000;
+    public int $planDurationDays = 30;
+    public bool $planTrialEligible = true;
+    public int $planTrialDays = 14;
+    public string $planFeaturesText = '';
+    public ?int $planMaxMonthlyAppointments = null;
+    public array $planRestrictedFeatures = [];
+
+    // Payment Method Management fields
+    public string $pmName = '';
+    public string $pmAccountTitle = '';
+    public string $pmAccountNumber = '';
+    public string $pmInstructions = '';
+
+    // Feature Gating Settings
+    public array $gatedFeatures = [];
 
     public function mount(): void
     {
         if (!Auth::check() || Auth::user()->role !== 'admin') {
             $this->redirectRoute('admin.login', navigate: false);
+            return;
         }
+
+        $this->gatedFeatures = SubscriptionSetting::getGatedFeatures();
     }
 
     public function updatingSearch(): void
@@ -79,10 +111,172 @@ class AdminDashboard extends Component
         $this->viewingDoctorId = null;
         $this->viewingAppointmentId = null;
         $this->viewingReviewId = null;
+        $this->viewingPaymentId = null;
         $this->adminNotes = '';
         $this->verificationReason = '';
         $this->moderationReason = '';
-        $this->resetErrorBag(['verificationReason', 'moderationReason']);
+        $this->paymentRejectionReason = '';
+        $this->resetErrorBag(['verificationReason', 'moderationReason', 'paymentRejectionReason']);
+    }
+
+    public function saveSubscriptionPlan(): void
+    {
+        $validated = $this->validate([
+            'planName' => 'required|string|min:2|max:100',
+            'planDescription' => 'nullable|string|max:500',
+            'planPricePkr' => 'required|integer|min:0|max:500000',
+            'planDurationDays' => 'required|integer|min:1|max:3650',
+            'planTrialEligible' => 'boolean',
+            'planTrialDays' => 'required|integer|min:0|max:90',
+            'planFeaturesText' => 'nullable|string|max:1000',
+            'planMaxMonthlyAppointments' => 'nullable|integer|min:1|max:10000',
+        ]);
+
+        $features = array_values(array_filter(array_map('trim', explode(',', $validated['planFeaturesText'] ?? ''))));
+
+        $payload = [
+            'name' => $validated['planName'],
+            'description' => $validated['planDescription'] ?: null,
+            'price_pkr' => $validated['planPricePkr'],
+            'duration_days' => $validated['planDurationDays'],
+            'trial_eligible' => $validated['planTrialEligible'],
+            'trial_days' => $validated['planTrialDays'],
+            'features' => $features,
+            'restricted_features' => array_values($this->planRestrictedFeatures),
+            'max_monthly_appointments' => $validated['planMaxMonthlyAppointments'],
+        ];
+
+        if ($this->editingPlanId) {
+            $plan = SubscriptionPlan::findOrFail($this->editingPlanId);
+            $plan->update($payload);
+            $this->flashMessage = "Plan '{$plan->name}' updated.";
+        } else {
+            $payload['slug'] = SubscriptionPlan::generateUniqueSlug($validated['planName']);
+            $payload['status'] = 'active';
+            $plan = SubscriptionPlan::create($payload);
+            $this->flashMessage = "Plan '{$plan->name}' created.";
+        }
+
+        $this->cancelEditPlan();
+    }
+
+    public function editPlan(int $id): void
+    {
+        $plan = SubscriptionPlan::findOrFail($id);
+        $this->editingPlanId = $plan->id;
+        $this->planName = $plan->name;
+        $this->planDescription = $plan->description ?? '';
+        $this->planPricePkr = $plan->price_pkr;
+        $this->planDurationDays = $plan->duration_days;
+        $this->planTrialEligible = $plan->trial_eligible;
+        $this->planTrialDays = $plan->trial_days;
+        $this->planFeaturesText = implode(', ', $plan->features ?? []);
+        $this->planMaxMonthlyAppointments = $plan->max_monthly_appointments;
+        $this->planRestrictedFeatures = $plan->restricted_features ?? [];
+    }
+
+    public function cancelEditPlan(): void
+    {
+        $this->editingPlanId = null;
+        $this->planName = '';
+        $this->planDescription = '';
+        $this->planPricePkr = 2000;
+        $this->planDurationDays = 30;
+        $this->planTrialEligible = true;
+        $this->planTrialDays = 14;
+        $this->planFeaturesText = '';
+        $this->planMaxMonthlyAppointments = null;
+        $this->planRestrictedFeatures = [];
+    }
+
+    public function setPlanStatus(int $id, string $status): void
+    {
+        if (!in_array($status, ['active', 'inactive', 'archived'], true)) {
+            return;
+        }
+        $plan = SubscriptionPlan::findOrFail($id);
+        $plan->update(['status' => $status]);
+        $this->flashMessage = "Plan '{$plan->name}' marked as {$status}.";
+    }
+
+    public function savePaymentMethod(): void
+    {
+        $validated = $this->validate([
+            'pmName' => 'required|string|min:2|max:80',
+            'pmAccountTitle' => 'nullable|string|max:120',
+            'pmAccountNumber' => 'nullable|string|max:120',
+            'pmInstructions' => 'nullable|string|max:500',
+        ]);
+
+        $code = \Illuminate\Support\Str::slug($validated['pmName'], '_');
+        PaymentMethod::updateOrCreate(
+            ['code' => $code],
+            [
+                'name' => $validated['pmName'],
+                'account_title' => $validated['pmAccountTitle'] ?: null,
+                'account_number' => $validated['pmAccountNumber'] ?: null,
+                'instructions' => $validated['pmInstructions'] ?: null,
+                'is_active' => true,
+            ]
+        );
+
+        $this->reset(['pmName', 'pmAccountTitle', 'pmAccountNumber', 'pmInstructions']);
+        $this->flashMessage = 'Payment method saved.';
+    }
+
+    public function togglePaymentMethod(int $id): void
+    {
+        $pm = PaymentMethod::findOrFail($id);
+        $pm->update(['is_active' => !$pm->is_active]);
+    }
+
+    public function saveGatedFeatures(): void
+    {
+        SubscriptionSetting::setGatedFeatures($this->gatedFeatures);
+        $this->flashMessage = 'Subscription feature access settings updated.';
+    }
+
+    public function viewPayment(int $id): void
+    {
+        $payment = SubscriptionPayment::findOrFail($id);
+        $this->viewingPaymentId = $payment->id;
+        $this->paymentRejectionReason = $payment->rejection_reason ?? '';
+        $this->resetErrorBag('paymentRejectionReason');
+    }
+
+    public function approvePayment(int $id): void
+    {
+        $payment = SubscriptionPayment::findOrFail($id);
+        $sub = app(SubscriptionService::class)->approvePayment($payment, Auth::user());
+
+        if (!$sub) {
+            $this->flashMessage = "Payment #{$id} was already processed.";
+            return;
+        }
+
+        $this->viewingPaymentId = null;
+        $this->flashMessage = "Payment #{$id} approved and subscription activated.";
+    }
+
+    public function rejectPayment(int $id): void
+    {
+        $this->validate([
+            'paymentRejectionReason' => 'required|string|min:5|max:500',
+        ], [
+            'paymentRejectionReason.required' => 'Please provide a rejection reason.',
+        ]);
+
+        $payment = SubscriptionPayment::findOrFail($id);
+        $ok = app(SubscriptionService::class)->rejectPayment($payment, Auth::user(), $this->paymentRejectionReason);
+
+        if (!$ok) {
+            $this->flashMessage = "Payment #{$id} was already processed.";
+            return;
+        }
+
+        $this->viewingPaymentId = null;
+        $this->paymentRejectionReason = '';
+        $this->flashMessage = "Payment #{$id} rejected.";
     }
 
     public function viewReview(int $id): void
@@ -359,6 +553,32 @@ class AdminDashboard extends Component
             : null;
         $pendingReviewsCount = DoctorReview::where('status', 'pending')->count();
 
+        app(SubscriptionService::class)->syncExpiredSubscriptions();
+
+        $revenueStats = [
+            'active_subscribers' => DoctorSubscription::where('status', 'active')->where('ends_at', '>', now())->count(),
+            'trial_users' => DoctorSubscription::where('status', 'trial')->where('ends_at', '>', now())->count(),
+            'expired_subscriptions' => DoctorSubscription::where('status', 'expired')->count(),
+            'pending_payments' => SubscriptionPayment::where('status', 'pending')->count(),
+            'approved_payments' => SubscriptionPayment::where('status', 'approved')->count(),
+            'rejected_payments' => SubscriptionPayment::where('status', 'rejected')->count(),
+            'total_revenue_pkr' => (int) SubscriptionPayment::where('status', 'approved')->sum('amount_pkr'),
+        ];
+
+        $monthlyRevenue = SubscriptionPayment::where('status', 'approved')
+            ->get()
+            ->groupBy(fn ($p) => ($p->reviewed_at ?? $p->created_at)->format('Y-m'))
+            ->map(fn ($group, $month) => ['month' => $month, 'total' => $group->sum('amount_pkr'), 'count' => $group->count()])
+            ->sortKeysDesc()
+            ->values();
+
+        $subscriptionPlans = SubscriptionPlan::withCount('subscriptions')->latest()->get();
+        $paymentMethodsList = PaymentMethod::orderBy('id')->get();
+        $subscriptionPayments = SubscriptionPayment::with(['doctor', 'plan', 'reviewer'])->latest()->take(50)->get();
+        $selectedPayment = $this->viewingPaymentId
+            ? SubscriptionPayment::with(['doctor', 'plan', 'reviewer'])->find($this->viewingPaymentId)
+            : null;
+
         $messages = ContactMessage::latest()->take(20)->get();
 
         return view('livewire.admin-dashboard', compact(
@@ -367,10 +587,16 @@ class AdminDashboard extends Component
             'selectedDoctor',
             'selectedAppointment',
             'selectedReview',
+            'selectedPayment',
             'appointments',
             'conflictKeys',
             'reviews',
             'pendingReviewsCount',
+            'revenueStats',
+            'monthlyRevenue',
+            'subscriptionPlans',
+            'paymentMethodsList',
+            'subscriptionPayments',
             'messages'
         ));
     }

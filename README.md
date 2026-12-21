@@ -39,6 +39,11 @@ HOMEOCARE Pakistan is a Pakistan-wide Homeopathic Healthcare Network MVP connect
   - Only authenticated patients with `completed` appointments can submit one review per appointment (enforced by server validation and a unique `appointment_id` database constraint).
   - Public Doctor Profiles and the Doctor Portal display real average ratings, 1–5 star distributions, and verified-patient approved reviews.
   - Authenticated users can report suspicious reviews (duplicate-protected); Admin Dashboard provides full review moderation (`Approve`, `Hide`, `Remove` with audit reasons) without auto-deleting records.
+- **Subscription & Revenue Management (Pakistan Manual Payments)**
+  - Admin can manage subscription plans (PKR pricing, duration, trial eligibility, included/gated features), payment methods (`Bank Transfer`, `Easypaisa`, `JazzCash`), and feature access restrictions.
+  - Doctors can activate a one-time eligible free trial or submit manual payment requests with private receipt uploads (`/payment-proofs/{payment}`).
+  - Admin Revenue Dashboard tracks verified PKR revenue (approved payments only), monthly revenue, active/trial/expired subscriptions, and payment verification with transaction locking.
+  - Shared-hosting friendly expiry sync runs automatically on access checks (plus optional `php artisan subscriptions:expire` command).
 - **Transactional Email Notifications**
   - Synchronous, cPanel-friendly Laravel Mail notifications for new appointment requests (to doctor), appointment confirmation/cancellation (to patient), and application approval/rejection (to doctor).
   - Duplicate-safe and resilient to missing patient email addresses.

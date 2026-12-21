@@ -10,6 +10,10 @@ use App\Models\DoctorAvailability;
 use App\Models\DoctorReview;
 use App\Models\DoctorUnavailability;
 use App\Models\DoctorVerificationDocument;
+use App\Models\PaymentMethod;
+use App\Models\SubscriptionPayment;
+use App\Models\SubscriptionPlan;
+use App\Services\SubscriptionService;
 use Carbon\Carbon;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
@@ -28,10 +32,11 @@ class DoctorDashboard extends Component
 
     public Doctor $doctor;
 
-    public string $activeTab = 'appointments'; // appointments, availability, profile, verification
+    public string $activeTab = 'appointments'; // appointments, availability, profile, verification, reviews, subscription
     public string $scheduleView = 'all'; // all, today, daily, weekly, upcoming
     public string $scheduleDate = '';
     public string $flashMessage = '';
+    public string $errorMessage = '';
 
     // Editable clinic/practice fields
     public string $phone = '';
@@ -63,6 +68,12 @@ class DoctorDashboard extends Component
     public $nch_certificate = null;
     public $qualification_certificate = null;
     public $supporting_document = null;
+
+    // Subscription payment submission fields
+    public ?int $selectedPlanId = null;
+    public string $selectedPaymentMethod = '';
+    public string $transactionReference = '';
+    public $paymentProof = null;
 
     public function mount(): void
     {
@@ -96,6 +107,11 @@ class DoctorDashboard extends Component
 
     public function saveAvailability(): void
     {
+        if (!app(SubscriptionService::class)->canAccessFeature($this->doctor, 'custom_availability')) {
+            $this->errorMessage = 'An active subscription is required to manage custom availability. Please renew your plan.';
+            return;
+        }
+
         $validated = $this->validate([
             'avail_day_of_week' => 'required|integer|min:0|max:6',
             'avail_start_time' => 'required|date_format:H:i',
@@ -189,6 +205,11 @@ class DoctorDashboard extends Component
 
     public function addUnavailability(): void
     {
+        if (!app(SubscriptionService::class)->canAccessFeature($this->doctor, 'custom_availability')) {
+            $this->errorMessage = 'An active subscription is required to manage clinic holidays. Please renew your plan.';
+            return;
+        }
+
         $validated = $this->validate([
             'unavailable_date' => 'required|date|after_or_equal:today',
             'unavailable_reason' => 'nullable|string|max:150',
@@ -302,6 +323,11 @@ class DoctorDashboard extends Component
 
     public function updateAppointmentStatus(int $appointmentId, string $status): void
     {
+        if (!app(SubscriptionService::class)->canAccessFeature($this->doctor, 'appointment_management')) {
+            $this->errorMessage = 'An active subscription is required to manage appointment statuses. Please renew your plan.';
+            return;
+        }
+
         if (!in_array($status, ['confirmed', 'completed', 'cancelled'], true)) {
             return;
         }
@@ -334,6 +360,69 @@ class DoctorDashboard extends Component
         }
 
         $this->flashMessage = "Appointment for {$appointment->patient_name} marked as {$status}.";
+    }
+
+    public function startTrial(int $planId): void
+    {
+        $plan = SubscriptionPlan::where('id', $planId)->where('status', 'active')->firstOrFail();
+        $service = app(SubscriptionService::class);
+
+        if (!$service->canStartTrial($this->doctor, $plan)) {
+            $this->errorMessage = 'You are not eligible for a free trial on this plan.';
+            return;
+        }
+
+        $sub = $service->activateTrial($this->doctor, $plan);
+        if (!$sub) {
+            $this->errorMessage = 'Unable to activate free trial.';
+            return;
+        }
+
+        $this->errorMessage = '';
+        $this->flashMessage = "Free {$plan->trial_days}-day trial activated for {$plan->name}.";
+    }
+
+    public function submitSubscriptionPayment(): void
+    {
+        $this->errorMessage = '';
+
+        $validated = $this->validate([
+            'selectedPlanId' => 'required|integer|exists:subscription_plans,id',
+            'selectedPaymentMethod' => 'required|string|max:80',
+            'transactionReference' => 'required|string|min:4|max:120',
+            'paymentProof' => 'required|file|mimes:pdf,jpg,jpeg,png|max:4096',
+        ], [
+            'selectedPlanId.required' => 'Please select a subscription plan.',
+            'paymentProof.required' => 'Please upload your payment receipt or screenshot (PDF, JPG, or PNG).',
+        ]);
+
+        $plan = SubscriptionPlan::where('id', $validated['selectedPlanId'])
+            ->where('status', 'active')
+            ->firstOrFail();
+
+        $duplicatePending = SubscriptionPayment::where('doctor_id', $this->doctor->id)
+            ->where('status', 'pending')
+            ->where(function ($q) use ($plan, $validated) {
+                $q->where('subscription_plan_id', $plan->id)
+                  ->orWhere('transaction_reference', trim($validated['transactionReference']));
+            })
+            ->exists();
+
+        if ($duplicatePending) {
+            $this->errorMessage = 'A pending payment request with this plan or transaction reference already exists.';
+            return;
+        }
+
+        app(SubscriptionService::class)->submitPayment(
+            $this->doctor,
+            $plan,
+            $validated['selectedPaymentMethod'],
+            $validated['transactionReference'],
+            $this->paymentProof
+        );
+
+        $this->reset(['transactionReference', 'paymentProof']);
+        $this->flashMessage = 'Payment request submitted for administrator verification.';
     }
 
     public function logout(): void
@@ -383,6 +472,22 @@ class DoctorDashboard extends Component
                 'percent' => $totalReviews > 0 ? (int) round(($cnt / $totalReviews) * 100) : 0,
             ];
         }
+        $subService = app(SubscriptionService::class);
+        $currentSubscription = $subService->getCurrentSubscription($this->doctor);
+        $availablePlans = SubscriptionPlan::where('status', 'active')->orderBy('price_pkr')->get();
+        $paymentMethods = PaymentMethod::where('is_active', true)->orderBy('id')->get();
+        $paymentHistory = $this->doctor->subscriptionPayments()->with('plan')->latest()->get();
+        $canCustomAvailability = $subService->canAccessFeature($this->doctor, 'custom_availability');
+        $canManageAppointments = $subService->canAccessFeature($this->doctor, 'appointment_management');
+        $canReviewsInsights = $subService->canAccessFeature($this->doctor, 'reviews_insights');
+
+        if ($this->selectedPaymentMethod === '' && $paymentMethods->isNotEmpty()) {
+            $this->selectedPaymentMethod = $paymentMethods->first()->name;
+        }
+        if ($this->selectedPlanId === null && $availablePlans->isNotEmpty()) {
+            $this->selectedPlanId = $availablePlans->first()->id;
+        }
+
         $cities = ['Karachi', 'Lahore', 'Islamabad', 'Rawalpindi', 'Faisalabad', 'Multan', 'Peshawar', 'Quetta', 'Sialkot', 'Gujranwala'];
 
         return view('livewire.doctor-dashboard', compact(
@@ -395,6 +500,13 @@ class DoctorDashboard extends Component
             'totalReviews',
             'averageRating',
             'ratingDistribution',
+            'currentSubscription',
+            'availablePlans',
+            'paymentMethods',
+            'paymentHistory',
+            'canCustomAvailability',
+            'canManageAppointments',
+            'canReviewsInsights',
             'cities'
         ));
     }

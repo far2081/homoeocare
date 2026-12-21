@@ -5,6 +5,8 @@ namespace Database\Seeders;
 use App\Models\Clinic;
 use App\Models\Doctor;
 use App\Models\MedicalStore;
+use App\Models\PaymentMethod;
+use App\Models\SubscriptionPlan;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
@@ -375,5 +377,38 @@ class HomeocareSeeder extends Seeder
         foreach ($stores as $store) {
             MedicalStore::updateOrCreate(['slug' => $store['slug']], $store);
         }
+
+        // Demo Payment Methods & Starter Plans
+        foreach ([
+            ['name' => 'Bank Transfer', 'code' => 'bank_transfer', 'account_title' => 'HOMEOCARE Pakistan (Demo)', 'account_number' => 'PK00DEMO000123456789', 'instructions' => 'Transfer exact PKR amount and upload IBFT receipt.'],
+            ['name' => 'Easypaisa', 'code' => 'easypaisa', 'account_title' => 'HOMEOCARE Pakistan (Demo)', 'account_number' => '0300-0000001', 'instructions' => 'Send via Easypaisa app and upload screenshot with TID.'],
+            ['name' => 'JazzCash', 'code' => 'jazzcash', 'account_title' => 'HOMEOCARE Pakistan (Demo)', 'account_number' => '0301-0000002', 'instructions' => 'Send via JazzCash app and upload screenshot with TID.'],
+        ] as $pm) {
+            PaymentMethod::updateOrCreate(['code' => $pm['code']], $pm + ['is_active' => true]);
+        }
+
+        SubscriptionPlan::updateOrCreate(['slug' => 'basic-monthly'], [
+            'name' => 'Basic Monthly',
+            'description' => 'Essential clinic profile and appointment scheduling.',
+            'price_pkr' => 1500,
+            'duration_days' => 30,
+            'trial_eligible' => true,
+            'trial_days' => 14,
+            'features' => ['Custom Weekly Availability', 'Appointment Management', '14-Day Free Trial'],
+            'restricted_features' => ['custom_availability', 'appointment_management'],
+            'status' => 'active',
+        ]);
+
+        SubscriptionPlan::updateOrCreate(['slug' => 'professional-monthly'], [
+            'name' => 'Professional Monthly',
+            'description' => 'Full clinic scheduling, patient reviews insights, and priority support.',
+            'price_pkr' => 3000,
+            'duration_days' => 30,
+            'trial_eligible' => true,
+            'trial_days' => 14,
+            'features' => ['Custom Weekly Availability', 'Appointment Management', 'Reviews & Ratings Insights'],
+            'restricted_features' => ['custom_availability', 'appointment_management', 'reviews_insights'],
+            'status' => 'active',
+        ]);
     }
 }

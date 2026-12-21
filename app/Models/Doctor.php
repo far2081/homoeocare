@@ -80,6 +80,16 @@ class Doctor extends Model
         return $this->hasMany(DoctorReview::class)->where('status', 'approved');
     }
 
+    public function subscriptions(): HasMany
+    {
+        return $this->hasMany(DoctorSubscription::class);
+    }
+
+    public function subscriptionPayments(): HasMany
+    {
+        return $this->hasMany(SubscriptionPayment::class);
+    }
+
     public function getSpecialtiesListAttribute(): array
     {
         return array_values(array_filter(array_map('trim', explode(',', $this->areas_of_practice ?? ''))));

@@ -68,6 +68,12 @@
             <button type="button" wire:click="$set('flashMessage', '')" class="text-xs font-semibold underline cursor-pointer">Dismiss</button>
         </div>
     @endif
+    @if($errorMessage)
+        <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl text-sm font-medium flex items-center justify-between">
+            <span>{{ $errorMessage }}</span>
+            <button type="button" wire:click="$set('errorMessage', '')" class="text-xs font-semibold underline cursor-pointer">Dismiss</button>
+        </div>
+    @endif
 
     {{-- Tabs --}}
     <div class="flex flex-wrap gap-2 border-b border-[#123F3B]/10 pb-3">
@@ -85,6 +91,9 @@
         </button>
         <button type="button" wire:click="$set('activeTab', 'reviews')" class="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer {{ $activeTab === 'reviews' ? 'bg-[#123F3B] text-white' : 'bg-white text-[#123F3B] border border-[#123F3B]/15' }}">
             Reviews ({{ $totalReviews }})
+        </button>
+        <button type="button" wire:click="$set('activeTab', 'subscription')" class="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer {{ $activeTab === 'subscription' ? 'bg-[#123F3B] text-white' : 'bg-white text-[#123F3B] border border-[#123F3B]/15' }}">
+            Subscription
         </button>
     </div>
 
@@ -470,7 +479,7 @@
                 @endif
             </div>
         </div>
-    @else
+    @elseif($activeTab === 'reviews')
         <div class="bg-white rounded-3xl p-6 sm:p-8 border border-[#123F3B]/10 shadow-sm space-y-6">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#123F3B]/10 pb-5">
                 <div>
@@ -512,6 +521,206 @@
                         <p class="text-sm text-[#263632]/70">No approved reviews yet.</p>
                     @endforelse
                 </div>
+            </div>
+        </div>
+    @else
+        {{-- Subscription & Manual Payment Section --}}
+        <div class="space-y-6">
+            {{-- Current Subscription Summary --}}
+            <div class="bg-white rounded-3xl p-6 sm:p-8 border border-[#123F3B]/10 shadow-sm">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#123F3B]/10 pb-5">
+                    <div>
+                        <span class="text-xs font-semibold uppercase tracking-widest text-[#16766D]">Membership</span>
+                        <h2 class="text-xl font-bold text-[#123F3B] mt-1">
+                            {{ $currentSubscription?->plan?->name ?? 'No Active Subscription' }}
+                        </h2>
+                        @if($currentSubscription)
+                            <p class="text-xs text-[#263632]/75 mt-1">
+                                Valid from <strong>{{ $currentSubscription->starts_at->format('M d, Y') }}</strong>
+                                to <strong>{{ $currentSubscription->ends_at->format('M d, Y') }}</strong>
+                                &bull; <strong>{{ $currentSubscription->remainingDays() }}</strong> {{ Str::plural('day', $currentSubscription->remainingDays()) }} remaining
+                            </p>
+                        @else
+                            <p class="text-xs text-[#263632]/75 mt-1">Choose a plan below to start a free trial (if eligible) or submit a manual payment.</p>
+                        @endif
+                    </div>
+
+                    <div>
+                        @if($currentSubscription && $currentSubscription->isCurrentlyValid())
+                            <span class="px-3.5 py-1.5 rounded-full text-xs font-semibold {{ $currentSubscription->is_trial ? 'bg-[#C5A66A]/25 text-[#123F3B]' : 'bg-[#16766D]/15 text-[#16766D]' }}">
+                                {{ $currentSubscription->is_trial ? 'Free Trial Active' : 'Active Subscription' }}
+                            </span>
+                        @elseif($currentSubscription && $currentSubscription->status === 'expired')
+                            <span class="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-red-100 text-red-700">
+                                Expired — Renewal Required
+                            </span>
+                        @else
+                            <span class="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-stone-100 text-stone-700">
+                                Inactive
+                            </span>
+                        @endif
+                    </div>
+                </div>
+
+                @if($currentSubscription && !empty($currentSubscription->plan?->features))
+                    <div class="mt-4">
+                        <span class="text-xs font-semibold text-[#123F3B] block mb-2">Included Features:</span>
+                        <div class="flex flex-wrap gap-2">
+                            @foreach($currentSubscription->plan->features as $feat)
+                                <span class="px-3 py-1 rounded-lg bg-[#F7F5EF] text-xs text-[#123F3B] font-medium">{{ $feat }}</span>
+                            @endforeach
+                        </div>
+                    </div>
+                @endif
+            </div>
+
+            {{-- Available Plans --}}
+            @if($availablePlans->isNotEmpty())
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+                    @foreach($availablePlans as $plan)
+                        <div class="bg-white rounded-2xl p-6 border border-[#123F3B]/10 shadow-sm flex flex-col justify-between">
+                            <div>
+                                <div class="flex items-center justify-between gap-2">
+                                    <h3 class="text-base font-bold text-[#123F3B]">{{ $plan->name }}</h3>
+                                    @if($plan->trial_eligible)
+                                        <span class="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full bg-[#C5A66A]/25 text-[#123F3B]">{{ $plan->trial_days }}d Trial</span>
+                                    @endif
+                                </div>
+                                <p class="text-2xl font-bold text-[#16766D] mt-2">PKR {{ number_format($plan->price_pkr) }} <span class="text-xs font-normal text-[#263632]/70">/ {{ $plan->duration_days }} days</span></p>
+                                @if($plan->description)
+                                    <p class="text-xs text-[#263632]/75 mt-2">{{ $plan->description }}</p>
+                                @endif
+                                @if(!empty($plan->features))
+                                    <ul class="mt-3 space-y-1 text-xs text-[#263632]/85">
+                                        @foreach($plan->features as $f)
+                                            <li>&bull; {{ $f }}</li>
+                                        @endforeach
+                                    </ul>
+                                @endif
+                            </div>
+
+                            <div class="mt-5 pt-4 border-t border-[#123F3B]/10 flex flex-col gap-2">
+                                @if(app(\App\Services\SubscriptionService::class)->canStartTrial($doctor, $plan))
+                                    <button type="button" wire:click="startTrial({{ $plan->id }})" class="w-full py-2 rounded-xl bg-[#C5A66A] text-[#123F3B] text-xs font-semibold hover:bg-[#d3b67c] cursor-pointer">
+                                        Start {{ $plan->trial_days }}-Day Free Trial
+                                    </button>
+                                @endif
+                                <button type="button" wire:click="$set('selectedPlanId', {{ $plan->id }})" class="w-full py-2 rounded-xl border border-[#123F3B]/20 text-xs font-semibold text-[#123F3B] hover:bg-[#F7F5EF] cursor-pointer">
+                                    Select for Payment
+                                </button>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            @endif
+
+            {{-- Manual Payment Submission & Instructions --}}
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <div class="lg:col-span-5 bg-white rounded-3xl p-6 border border-[#123F3B]/10 shadow-sm space-y-4">
+                    <h3 class="text-lg font-bold text-[#123F3B]">Payment & Renewal Instructions</h3>
+                    <p class="text-xs text-[#263632]/75">Transfer the exact plan fee to any active HOMEOCARE Pakistan account below, then submit your transaction reference and receipt.</p>
+
+                    @forelse($paymentMethods as $pm)
+                        <div class="p-3.5 rounded-2xl bg-[#F7F5EF]/70 border border-[#123F3B]/10 text-xs space-y-1">
+                            <div class="font-bold text-[#123F3B]">{{ $pm->name }}</div>
+                            @if($pm->account_title)<div><strong>Title:</strong> {{ $pm->account_title }}</div>@endif
+                            @if($pm->account_number)<div class="font-mono"><strong>Account / IBAN:</strong> {{ $pm->account_number }}</div>@endif
+                            @if($pm->instructions)<div class="text-[#263632]/75">{{ $pm->instructions }}</div>@endif
+                        </div>
+                    @empty
+                        <p class="text-xs text-[#263632]/65">No payment methods configured by administrator yet.</p>
+                    @endforelse
+                </div>
+
+                <div class="lg:col-span-7 bg-white rounded-3xl p-6 sm:p-8 border border-[#123F3B]/10 shadow-sm">
+                    <h3 class="text-lg font-bold text-[#123F3B]">Submit Manual Payment Proof</h3>
+                    <form wire:submit="submitSubscriptionPayment" class="mt-4 space-y-4">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-[#123F3B] mb-1">Subscription Plan *</label>
+                                <select wire:model="selectedPlanId" class="w-full rounded-xl border border-[#123F3B]/20 bg-[#F7F5EF]/40 px-3.5 py-2.5 text-sm">
+                                    <option value="">Select Plan</option>
+                                    @foreach($availablePlans as $plan)
+                                        <option value="{{ $plan->id }}">{{ $plan->name }} (PKR {{ number_format($plan->price_pkr) }})</option>
+                                    @endforeach
+                                </select>
+                                @error('selectedPlanId') <span class="text-xs text-red-600 mt-1 block">{{ $message }}</span> @enderror
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-[#123F3B] mb-1">Payment Method *</label>
+                                <select wire:model="selectedPaymentMethod" class="w-full rounded-xl border border-[#123F3B]/20 bg-[#F7F5EF]/40 px-3.5 py-2.5 text-sm">
+                                    @foreach($paymentMethods as $pm)
+                                        <option value="{{ $pm->name }}">{{ $pm->name }}</option>
+                                    @endforeach
+                                </select>
+                                @error('selectedPaymentMethod') <span class="text-xs text-red-600 mt-1 block">{{ $message }}</span> @enderror
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-[#123F3B] mb-1">Transaction Reference / TID *</label>
+                            <input type="text" wire:model="transactionReference" placeholder="e.g. TXN-99887766" class="w-full rounded-xl border border-[#123F3B]/20 bg-[#F7F5EF]/40 px-3.5 py-2.5 text-sm">
+                            @error('transactionReference') <span class="text-xs text-red-600 mt-1 block">{{ $message }}</span> @enderror
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-[#123F3B] mb-1">Payment Receipt / Screenshot (PDF, JPG, PNG, max 4MB) *</label>
+                            <input type="file" wire:model="paymentProof" accept=".pdf,.jpg,.jpeg,.png" class="w-full text-xs text-[#263632] file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-[#123F3B] file:text-white">
+                            @error('paymentProof') <span class="text-xs text-red-600 mt-1 block">{{ $message }}</span> @enderror
+                        </div>
+
+                        <div class="flex justify-end pt-2">
+                            <button type="submit" wire:loading.attr="disabled" class="px-6 py-3 rounded-xl bg-[#123F3B] text-white text-sm font-semibold hover:bg-[#16766D] cursor-pointer">
+                                Submit Payment Request
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            {{-- Payment History --}}
+            <div class="bg-white rounded-2xl border border-[#123F3B]/10 shadow-sm overflow-x-auto">
+                <div class="px-6 py-4 border-b border-[#123F3B]/10">
+                    <h3 class="text-sm font-bold text-[#123F3B]">Payment History</h3>
+                </div>
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="border-b border-[#123F3B]/10 bg-[#F7F5EF]/70 text-[11px] font-semibold uppercase tracking-wider text-[#123F3B]/75">
+                            <th class="py-3 px-4">Plan & Method</th>
+                            <th class="py-3 px-4">Amount</th>
+                            <th class="py-3 px-4">Reference</th>
+                            <th class="py-3 px-4">Status</th>
+                            <th class="py-3 px-4 text-right">Proof</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-[#123F3B]/10 text-xs">
+                        @forelse($paymentHistory as $pay)
+                            <tr>
+                                <td class="py-3 px-4">
+                                    <div class="font-semibold text-[#123F3B]">{{ $pay->plan?->name ?? 'Plan' }}</div>
+                                    <div class="text-[#263632]/70">{{ $pay->payment_method }} &bull; {{ $pay->created_at->format('M d, Y') }}</div>
+                                </td>
+                                <td class="py-3 px-4 font-semibold text-[#123F3B]">PKR {{ number_format($pay->amount_pkr) }}</td>
+                                <td class="py-3 px-4 font-mono">{{ $pay->transaction_reference }}</td>
+                                <td class="py-3 px-4">
+                                    <span class="px-2.5 py-1 rounded-full font-semibold {{ $pay->status === 'approved' ? 'bg-[#16766D]/15 text-[#16766D]' : ($pay->status === 'rejected' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-800') }}">
+                                        {{ ucfirst($pay->status) }}
+                                    </span>
+                                    @if($pay->rejection_reason)
+                                        <div class="text-red-700 mt-1">{{ $pay->rejection_reason }}</div>
+                                    @endif
+                                </td>
+                                <td class="py-3 px-4 text-right">
+                                    <a href="{{ route('payment.proofs.download', $pay) }}" class="px-3 py-1 rounded-lg bg-[#F7F5EF] text-[#123F3B] font-semibold hover:bg-[#123F3B] hover:text-white">Download</a>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="5" class="py-8 text-center text-[#263632]/65">No payment submissions yet.</td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
             </div>
         </div>
     @endif

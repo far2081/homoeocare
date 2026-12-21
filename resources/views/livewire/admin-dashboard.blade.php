@@ -63,6 +63,9 @@
         <button type="button" wire:click="$set('activeTab', 'reviews')" class="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer {{ $activeTab === 'reviews' ? 'bg-[#123F3B] text-white' : 'bg-white text-[#123F3B] border border-[#123F3B]/15' }}">
             Reviews Moderation ({{ $pendingReviewsCount }} pending)
         </button>
+        <button type="button" wire:click="$set('activeTab', 'subscriptions')" class="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer {{ $activeTab === 'subscriptions' ? 'bg-[#123F3B] text-white' : 'bg-white text-[#123F3B] border border-[#123F3B]/15' }}">
+            Subscriptions & Revenue ({{ $revenueStats['pending_payments'] }} pending)
+        </button>
         <button type="button" wire:click="$set('activeTab', 'messages')" class="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer {{ $activeTab === 'messages' ? 'bg-[#123F3B] text-white' : 'bg-white text-[#123F3B] border border-[#123F3B]/15' }}">
             Contact Messages ({{ $messages->count() }})
         </button>
@@ -427,6 +430,206 @@
                 </tbody>
             </table>
         </div>
+    @elseif($activeTab === 'subscriptions')
+        <div class="space-y-8">
+            {{-- Revenue KPIs --}}
+            <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4">
+                <div class="bg-white rounded-2xl p-4 border border-[#16766D]/25 shadow-sm">
+                    <span class="text-[11px] text-[#16766D]">Verified Revenue</span>
+                    <p class="text-lg font-bold text-[#123F3B] mt-1">PKR {{ number_format($revenueStats['total_revenue_pkr']) }}</p>
+                </div>
+                <div class="bg-white rounded-2xl p-4 border border-[#123F3B]/10 shadow-sm">
+                    <span class="text-[11px] text-[#263632]/65">Active Subscribers</span>
+                    <p class="text-xl font-bold text-[#16766D] mt-1">{{ $revenueStats['active_subscribers'] }}</p>
+                </div>
+                <div class="bg-white rounded-2xl p-4 border border-[#C5A66A]/40 shadow-sm">
+                    <span class="text-[11px] text-[#123F3B]">Trial Users</span>
+                    <p class="text-xl font-bold text-[#123F3B] mt-1">{{ $revenueStats['trial_users'] }}</p>
+                </div>
+                <div class="bg-white rounded-2xl p-4 border border-stone-200 shadow-sm">
+                    <span class="text-[11px] text-stone-600">Expired</span>
+                    <p class="text-xl font-bold text-stone-700 mt-1">{{ $revenueStats['expired_subscriptions'] }}</p>
+                </div>
+                <div class="bg-white rounded-2xl p-4 border border-amber-200 shadow-sm">
+                    <span class="text-[11px] text-amber-800">Pending Payments</span>
+                    <p class="text-xl font-bold text-amber-700 mt-1">{{ $revenueStats['pending_payments'] }}</p>
+                </div>
+                <div class="bg-white rounded-2xl p-4 border border-[#16766D]/25 shadow-sm">
+                    <span class="text-[11px] text-[#16766D]">Approved</span>
+                    <p class="text-xl font-bold text-[#16766D] mt-1">{{ $revenueStats['approved_payments'] }}</p>
+                </div>
+                <div class="bg-white rounded-2xl p-4 border border-red-200 shadow-sm">
+                    <span class="text-[11px] text-red-700">Rejected</span>
+                    <p class="text-xl font-bold text-red-700 mt-1">{{ $revenueStats['rejected_payments'] }}</p>
+                </div>
+            </div>
+
+            {{-- Monthly Revenue Breakdown --}}
+            @if($monthlyRevenue->isNotEmpty())
+                <div class="bg-white rounded-2xl p-5 border border-[#123F3B]/10 shadow-sm">
+                    <h3 class="text-sm font-bold text-[#123F3B] mb-3">Verified Revenue by Month</h3>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
+                        @foreach($monthlyRevenue as $mr)
+                            <div class="p-3 rounded-xl bg-[#F7F5EF] border border-[#123F3B]/10 text-xs">
+                                <div class="font-semibold text-[#123F3B]">{{ $mr['month'] }}</div>
+                                <div class="font-bold text-[#16766D] mt-0.5">PKR {{ number_format($mr['total']) }}</div>
+                                <div class="text-[#263632]/65">{{ $mr['count'] }} {{ Str::plural('payment', $mr['count']) }}</div>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+            @endif
+
+            {{-- Payment Verification Queue --}}
+            <div class="bg-white rounded-2xl border border-[#123F3B]/10 shadow-sm overflow-x-auto">
+                <div class="px-5 py-4 border-b border-[#123F3B]/10">
+                    <h3 class="text-sm font-bold text-[#123F3B]">Manual Payment Verification & Transactions</h3>
+                </div>
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="border-b border-[#123F3B]/10 bg-[#F7F5EF]/70 text-[11px] font-semibold uppercase tracking-wider text-[#123F3B]/75">
+                            <th class="py-3 px-4">Doctor</th>
+                            <th class="py-3 px-4">Plan & Method</th>
+                            <th class="py-3 px-4">Amount</th>
+                            <th class="py-3 px-4">Reference</th>
+                            <th class="py-3 px-4">Status</th>
+                            <th class="py-3 px-4 text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-[#123F3B]/10 text-xs">
+                        @forelse($subscriptionPayments as $pay)
+                            <tr>
+                                <td class="py-3 px-4 font-semibold text-[#123F3B]">{{ $pay->doctor?->full_name ?? 'N/A' }}</td>
+                                <td class="py-3 px-4">{{ $pay->plan?->name }} &bull; {{ $pay->payment_method }}</td>
+                                <td class="py-3 px-4 font-bold text-[#123F3B]">PKR {{ number_format($pay->amount_pkr) }}</td>
+                                <td class="py-3 px-4 font-mono">{{ $pay->transaction_reference }}</td>
+                                <td class="py-3 px-4">
+                                    <span class="px-2.5 py-0.5 rounded-full font-semibold {{ $pay->status === 'approved' ? 'bg-[#16766D]/15 text-[#16766D]' : ($pay->status === 'rejected' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-800') }}">
+                                        {{ ucfirst($pay->status) }}
+                                    </span>
+                                </td>
+                                <td class="py-3 px-4 text-right">
+                                    <div class="inline-flex gap-1.5">
+                                        <a href="{{ route('payment.proofs.download', $pay) }}" class="px-2.5 py-1 rounded-lg bg-[#F7F5EF] text-[#123F3B] font-semibold">Proof</a>
+                                        <button type="button" wire:click="viewPayment({{ $pay->id }})" class="px-2.5 py-1 rounded-lg border border-[#123F3B]/20 text-[#123F3B] font-semibold cursor-pointer">Review</button>
+                                        @if($pay->status === 'pending')
+                                            <button type="button" wire:click="approvePayment({{ $pay->id }})" class="px-2.5 py-1 rounded-lg bg-[#16766D] text-white font-semibold cursor-pointer">Approve</button>
+                                        @endif
+                                    </div>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="6" class="py-8 text-center text-[#263632]/65">No payment requests yet.</td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+
+            {{-- Plan Management & Feature Gating --}}
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <div class="lg:col-span-7 bg-white rounded-3xl p-6 border border-[#123F3B]/10 shadow-sm space-y-5">
+                    <h3 class="text-base font-bold text-[#123F3B]">{{ $editingPlanId ? 'Edit Subscription Plan' : 'Create Subscription Plan' }}</h3>
+                    <form wire:submit="saveSubscriptionPlan" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-[#123F3B] mb-1">Plan Name *</label>
+                            <input type="text" wire:model="planName" placeholder="e.g. Professional Monthly" class="w-full rounded-xl border border-[#123F3B]/20 px-3.5 py-2 text-sm">
+                            @error('planName') <span class="text-xs text-red-600">{{ $message }}</span> @enderror
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-[#123F3B] mb-1">Price (PKR) *</label>
+                            <input type="number" wire:model="planPricePkr" min="0" class="w-full rounded-xl border border-[#123F3B]/20 px-3.5 py-2 text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-[#123F3B] mb-1">Duration (Days) *</label>
+                            <input type="number" wire:model="planDurationDays" min="1" class="w-full rounded-xl border border-[#123F3B]/20 px-3.5 py-2 text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-[#123F3B] mb-1">Trial Days</label>
+                            <input type="number" wire:model="planTrialDays" min="0" class="w-full rounded-xl border border-[#123F3B]/20 px-3.5 py-2 text-sm">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="inline-flex items-center gap-2 text-xs font-semibold text-[#123F3B]">
+                                <input type="checkbox" wire:model="planTrialEligible" class="rounded text-[#16766D]">
+                                Eligible for Free Trial
+                            </label>
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-semibold text-[#123F3B] mb-1">Included Features (comma-separated)</label>
+                            <input type="text" wire:model="planFeaturesText" placeholder="Custom Scheduling, Priority Listing, Reviews" class="w-full rounded-xl border border-[#123F3B]/20 px-3.5 py-2 text-sm">
+                        </div>
+                        <div class="sm:col-span-2 flex justify-end gap-2">
+                            @if($editingPlanId)
+                                <button type="button" wire:click="cancelEditPlan" class="px-4 py-2 rounded-xl border border-[#123F3B]/20 text-xs font-semibold cursor-pointer">Cancel</button>
+                            @endif
+                            <button type="submit" class="px-5 py-2.5 rounded-xl bg-[#123F3B] text-white text-xs font-semibold hover:bg-[#16766D] cursor-pointer">
+                                {{ $editingPlanId ? 'Update Plan' : 'Create Plan' }}
+                            </button>
+                        </div>
+                    </form>
+
+                    <div class="pt-4 border-t border-[#123F3B]/10 space-y-2">
+                        @foreach($subscriptionPlans as $sp)
+                            <div class="flex flex-wrap items-center justify-between gap-2 py-2 border-b border-[#123F3B]/10 last:border-0 text-xs">
+                                <div>
+                                    <span class="font-bold text-[#123F3B]">{{ $sp->name }}</span>
+                                    <span class="ml-2 text-[#16766D] font-semibold">PKR {{ number_format($sp->price_pkr) }} / {{ $sp->duration_days }}d</span>
+                                    <span class="ml-2 text-[#263632]/65">({{ $sp->subscriptions_count }} subs &bull; {{ ucfirst($sp->status) }})</span>
+                                </div>
+                                <div class="flex gap-1.5">
+                                    <button type="button" wire:click="editPlan({{ $sp->id }})" class="px-2.5 py-1 rounded-lg bg-[#F7F5EF] font-semibold cursor-pointer">Edit</button>
+                                    @if($sp->status !== 'active')
+                                        <button type="button" wire:click="setPlanStatus({{ $sp->id }}, 'active')" class="px-2.5 py-1 rounded-lg bg-[#16766D] text-white font-semibold cursor-pointer">Activate</button>
+                                    @else
+                                        <button type="button" wire:click="setPlanStatus({{ $sp->id }}, 'inactive')" class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-800 font-semibold cursor-pointer">Deactivate</button>
+                                    @endif
+                                    @if($sp->status !== 'archived')
+                                        <button type="button" wire:click="setPlanStatus({{ $sp->id }}, 'archived')" class="px-2.5 py-1 rounded-lg bg-stone-100 text-stone-700 font-semibold cursor-pointer">Archive</button>
+                                    @endif
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+
+                {{-- Payment Methods & Gated Features --}}
+                <div class="lg:col-span-5 space-y-6">
+                    <div class="bg-white rounded-3xl p-6 border border-[#123F3B]/10 shadow-sm space-y-4">
+                        <h3 class="text-base font-bold text-[#123F3B]">Feature Access Restrictions</h3>
+                        <p class="text-xs text-[#263632]/70">Select features that require an active subscription or trial.</p>
+                        <div class="space-y-2">
+                            @foreach(\App\Models\SubscriptionPlan::FEATURE_LABELS as $fKey => $fLabel)
+                                <label class="flex items-center gap-2 text-xs font-medium text-[#123F3B]">
+                                    <input type="checkbox" wire:model="gatedFeatures" value="{{ $fKey }}" class="rounded text-[#16766D]">
+                                    {{ $fLabel }}
+                                </label>
+                            @endforeach
+                        </div>
+                        <button type="button" wire:click="saveGatedFeatures" class="px-4 py-2 rounded-xl bg-[#123F3B] text-white text-xs font-semibold cursor-pointer">Save Restrictions</button>
+                    </div>
+
+                    <div class="bg-white rounded-3xl p-6 border border-[#123F3B]/10 shadow-sm space-y-4">
+                        <h3 class="text-base font-bold text-[#123F3B]">Payment Methods (Pakistan)</h3>
+                        <form wire:submit="savePaymentMethod" class="space-y-2.5">
+                            <input type="text" wire:model="pmName" placeholder="Method Name (e.g. Easypaisa)" class="w-full rounded-xl border border-[#123F3B]/20 px-3 py-2 text-xs">
+                            <input type="text" wire:model="pmAccountTitle" placeholder="Account Title" class="w-full rounded-xl border border-[#123F3B]/20 px-3 py-2 text-xs">
+                            <input type="text" wire:model="pmAccountNumber" placeholder="Account / IBAN / Mobile No." class="w-full rounded-xl border border-[#123F3B]/20 px-3 py-2 text-xs">
+                            <input type="text" wire:model="pmInstructions" placeholder="Instructions" class="w-full rounded-xl border border-[#123F3B]/20 px-3 py-2 text-xs">
+                            <button type="submit" class="w-full py-2 rounded-xl bg-[#16766D] text-white text-xs font-semibold cursor-pointer">Save Payment Method</button>
+                        </form>
+                        <div class="space-y-1.5 pt-2 border-t border-[#123F3B]/10 text-xs">
+                            @foreach($paymentMethodsList as $pm)
+                                <div class="flex items-center justify-between py-1">
+                                    <span><strong>{{ $pm->name }}</strong> ({{ $pm->account_number ?: 'Configured' }})</span>
+                                    <button type="button" wire:click="togglePaymentMethod({{ $pm->id }})" class="text-[11px] font-semibold {{ $pm->is_active ? 'text-[#16766D]' : 'text-stone-500' }} cursor-pointer">
+                                        {{ $pm->is_active ? 'Active' : 'Disabled' }}
+                                    </button>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
     @elseif($activeTab === 'reviews')
         <div class="bg-white rounded-2xl p-4 border border-[#123F3B]/10 shadow-sm flex flex-col md:flex-row gap-4 justify-between">
             <input type="text" wire:model.live.debounce.300ms="reviewSearch" placeholder="Search by doctor, patient, or review content..." class="w-full md:w-96 rounded-xl border border-[#123F3B]/20 bg-[#F7F5EF]/50 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#16766D]">
@@ -759,6 +962,36 @@
                         <button type="button" wire:click="dismissReviewReports({{ $selectedReview->id }})" class="px-3.5 py-2 rounded-xl border border-[#123F3B]/20 text-xs font-semibold cursor-pointer">Dismiss Reports</button>
                     @endif
                 </div>
+            </div>
+        </div>
+    @endif
+
+    {{-- Review Payment Modal --}}
+    @if($selectedPayment)
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+            <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border border-[#123F3B]/15 relative">
+                <button type="button" wire:click="closeModal" class="absolute top-4 right-4 p-2 rounded-lg text-[#263632]/60 hover:bg-[#F7F5EF] cursor-pointer">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+                <h2 class="text-xl font-bold text-[#123F3B]">Verify Payment #{{ $selectedPayment->id }}</h2>
+                <dl class="mt-4 space-y-2 text-sm bg-[#F7F5EF]/70 p-4 rounded-2xl border border-[#123F3B]/10">
+                    <div><dt class="text-xs text-[#263632]/65">Doctor</dt><dd class="font-semibold text-[#123F3B]">{{ $selectedPayment->doctor?->full_name }}</dd></div>
+                    <div><dt class="text-xs text-[#263632]/65">Plan & Amount</dt><dd class="font-semibold text-[#16766D]">{{ $selectedPayment->plan?->name }} &mdash; PKR {{ number_format($selectedPayment->amount_pkr) }}</dd></div>
+                    <div><dt class="text-xs text-[#263632]/65">Method & Reference</dt><dd class="font-mono text-xs">{{ $selectedPayment->payment_method }} &bull; {{ $selectedPayment->transaction_reference }}</dd></div>
+                    <div><dt class="text-xs text-[#263632]/65">Uploaded Proof</dt><dd><a href="{{ route('payment.proofs.download', $selectedPayment) }}" class="text-xs font-semibold text-[#16766D] underline">Download Receipt ({{ $selectedPayment->proof_original_name }})</a></dd></div>
+                </dl>
+
+                @if($selectedPayment->status === 'pending')
+                    <div class="mt-4">
+                        <label class="block text-xs font-semibold text-[#123F3B] mb-1">Rejection Reason (required if rejecting)</label>
+                        <textarea wire:model="paymentRejectionReason" rows="2" class="w-full rounded-xl border border-[#123F3B]/20 px-3.5 py-2 text-sm"></textarea>
+                        @error('paymentRejectionReason') <span class="text-xs text-red-600 mt-1 block">{{ $message }}</span> @enderror
+                    </div>
+                    <div class="mt-5 flex justify-end gap-2">
+                        <button type="button" wire:click="rejectPayment({{ $selectedPayment->id }})" class="px-4 py-2 rounded-xl bg-red-600 text-white text-xs font-semibold hover:bg-red-700 cursor-pointer">Reject</button>
+                        <button type="button" wire:click="approvePayment({{ $selectedPayment->id }})" class="px-4 py-2 rounded-xl bg-[#16766D] text-white text-xs font-semibold hover:bg-[#123F3B] cursor-pointer">Approve & Activate</button>
+                    </div>
+                @endif
             </div>
         </div>
     @endif
