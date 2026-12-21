@@ -88,15 +88,15 @@
                 <div class="w-14 h-14 mx-auto rounded-full bg-[#F7F5EF] text-[#16766D] flex items-center justify-center mb-4">
                     <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/></svg>
                 </div>
-                <h3 class="text-lg font-bold text-[#123F3B]">No doctors match your filters</h3>
-                <p class="mt-1.5 text-sm text-[#263632]/70 max-w-md mx-auto">Try clearing your city or specialty filter, or search for a different practitioner name or area.</p>
+                <h3 class="text-lg font-bold text-[#123F3B]">No approved HOMEOCARE doctors are currently available in this area.</h3>
+                <p class="mt-1.5 text-sm text-[#263632]/70 max-w-md mx-auto">Try clearing your city or specialty filter, or check back as new verified practitioners join the network.</p>
                 <button type="button" wire:click="resetFilters" class="mt-5 px-5 py-2.5 rounded-xl bg-[#123F3B] text-white text-sm font-semibold hover:bg-[#16766D] transition-colors cursor-pointer">
                     Reset All Filters
                 </button>
             </div>
         @elseif($doctors->isEmpty())
             <div class="bg-white rounded-2xl p-6 border border-[#123F3B]/10 text-sm text-[#263632]/75 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <span>No HOMEOCARE registered doctors matched this search yet. See publicly listed external clinics below or reset filters.</span>
+                <span>No approved HOMEOCARE doctors are currently available in this area. See publicly mapped external clinic listings below or reset filters.</span>
                 <button type="button" wire:click="resetFilters" class="px-4 py-2 rounded-xl border border-[#123F3B]/20 text-xs font-semibold text-[#123F3B] hover:bg-[#F7F5EF] shrink-0 cursor-pointer">
                     Reset Filters
                 </button>

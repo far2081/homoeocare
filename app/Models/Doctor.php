@@ -57,7 +57,7 @@ class Doctor extends Model
     public function scopePubliclyVisible($query)
     {
         return $query->where('application_status', 'approved')
-            ->when(!app()->environment(['local', 'testing']), fn ($q) => $q->where('is_demo', false));
+            ->when(!app()->environment('testing'), fn ($q) => $q->where('is_demo', false));
     }
 
     public function user(): BelongsTo

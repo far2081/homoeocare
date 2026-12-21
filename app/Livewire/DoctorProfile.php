@@ -43,8 +43,8 @@ class DoctorProfile extends Component
 
     public function mount(string $slug): void
     {
-        $this->doctor = Doctor::where('slug', $slug)
-            ->where('application_status', 'approved')
+        $this->doctor = Doctor::publiclyVisible()
+            ->where('slug', $slug)
             ->firstOrFail();
 
         $this->preferred_date = now(config('app.timezone', 'UTC'))->addDay()->format('Y-m-d');

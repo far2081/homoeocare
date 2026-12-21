@@ -60,9 +60,44 @@ class PublicDirectoryEnhancementTest extends TestCase
             ->assertSee($realDoc->full_name)
             ->assertDontSee($demoDoc->full_name);
 
-        // Unapproved or demo-excluded slug still cannot be booked via external listing
+        // Unapproved or demo-excluded slug still cannot be viewed or booked directly in production
+        $this->get(route('doctors.show', $demoDoc->slug))
+            ->assertNotFound();
+
         $this->get(route('doctors.show', 'non-existent-external-clinic'))
             ->assertNotFound();
+    }
+
+    public function test_empty_registered_directory_shows_honest_message_and_keeps_external_listings_separate(): void
+    {
+        Cache::flush();
+        $demoDoc = $this->createDoctorRecord('Dr. Local Demo Hidden', 'approved', true, 'Quetta');
+
+        app()->detectEnvironment(fn () => 'local');
+
+        Http::fake([
+            'overpass-api.de/*' => Http::response([
+                'elements' => [
+                    [
+                        'type' => 'node',
+                        'id' => 889900,
+                        'lat' => 30.1798,
+                        'lon' => 66.9750,
+                        'tags' => [
+                            'name' => 'Quetta Homeo Clinic',
+                            'amenity' => 'clinic',
+                        ],
+                    ],
+                ],
+            ], 200),
+        ]);
+
+        Livewire::test(DoctorDirectory::class)
+            ->set('city', 'Quetta')
+            ->assertDontSee($demoDoc->full_name)
+            ->assertSee('No approved HOMEOCARE doctors are currently available in this area.')
+            ->assertSee('Quetta Homeo Clinic')
+            ->assertSee('External Listing – Not Verified by HOMEOCARE');
     }
 
     public function test_external_osm_listings_show_required_unverified_labels_and_never_fabricate_missing_fields(): void
