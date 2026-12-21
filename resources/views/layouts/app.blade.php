@@ -232,7 +232,7 @@
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', function () {
-                navigator.serviceWorker.register('/sw.js').catch(function () {});
+                navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch(function () {});
             });
         }
 
@@ -242,14 +242,21 @@
             const installBtn = document.getElementById('pwa-install-btn');
             const dismissBtn = document.getElementById('pwa-dismiss-btn');
             const textEl = document.getElementById('pwa-install-text');
+            const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
 
-            if (!banner || localStorage.getItem('homeocare_pwa_dismissed') === '1') return;
+            if (!banner || isStandalone || localStorage.getItem('homeocare_pwa_dismissed') === '1') return;
 
             window.addEventListener('beforeinstallprompt', function (e) {
                 e.preventDefault();
                 deferredPrompt = e;
                 installBtn.classList.remove('hidden');
                 banner.classList.remove('hidden');
+            });
+
+            window.addEventListener('appinstalled', function () {
+                deferredPrompt = null;
+                banner.classList.add('hidden');
+                localStorage.setItem('homeocare_pwa_dismissed', '1');
             });
 
             installBtn?.addEventListener('click', async function () {

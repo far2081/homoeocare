@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'homeocare-static-v1';
+const CACHE_VERSION = 'homeocare-static-v2';
 const OFFLINE_URL = '/offline';
 
 const PRECACHE_ASSETS = [
@@ -18,7 +18,10 @@ const SENSITIVE_PATH_PREFIXES = [
   '/livewire',
   '/verification-documents',
   '/payment-proofs',
+  '/prescriptions',
+  '/clinic-receipts',
   '/register-doctor',
+  '/api',
 ];
 
 const STATIC_ASSET_PREFIXES = [
@@ -61,8 +64,16 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Never cache authenticated, private, or dynamic Livewire routes
-  if (SENSITIVE_PATH_PREFIXES.some((prefix) => url.pathname.startsWith(prefix)) || url.search.length > 0) {
+  const isSensitive = SENSITIVE_PATH_PREFIXES.some((prefix) => url.pathname.startsWith(prefix)) || url.search.length > 0;
+
+  // Never cache authenticated, clinical, financial, receipt, or Livewire requests.
+  // For offline navigation to sensitive routes, show the generic offline page without caching anything.
+  if (isSensitive) {
+    if (request.mode === 'navigate') {
+      event.respondWith(
+        fetch(request).catch(() => caches.match(OFFLINE_URL))
+      );
+    }
     return;
   }
 
@@ -74,7 +85,14 @@ self.addEventListener('fetch', (event) => {
           return cached;
         }
         return fetch(request).then((response) => {
-          if (response && response.status === 200 && response.type === 'basic') {
+          const cacheControl = response.headers.get('Cache-Control') || '';
+          if (
+            response &&
+            response.status === 200 &&
+            response.type === 'basic' &&
+            !cacheControl.includes('no-store') &&
+            !cacheControl.includes('private')
+          ) {
             const clone = response.clone();
             caches.open(CACHE_VERSION).then((cache) => cache.put(request, clone));
           }
