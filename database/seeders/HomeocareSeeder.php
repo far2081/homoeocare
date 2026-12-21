@@ -13,6 +13,10 @@ class HomeocareSeeder extends Seeder
 {
     public function run(): void
     {
+        if (app()->environment('production')) {
+            return;
+        }
+
         // Demo Admin Account (for local MVP demonstration only)
         User::updateOrCreate(
             ['email' => 'admin@homeocare.pk'],

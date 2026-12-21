@@ -22,4 +22,4 @@ Route::get('/about', AboutPage::class)->name('about');
 Route::get('/contact', ContactPage::class)->name('contact');
 
 Route::get('/admin/login', AdminLogin::class)->name('admin.login');
-Route::get('/admin', AdminDashboard::class)->name('admin.dashboard');
+Route::get('/admin', AdminDashboard::class)->middleware('admin')->name('admin.dashboard');

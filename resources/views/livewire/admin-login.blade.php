@@ -32,18 +32,20 @@
             </button>
         </form>
 
-        <div class="pt-4 border-t border-[#123F3B]/10 bg-[#F7F5EF]/80 rounded-2xl p-4 space-y-2.5">
-            <div class="flex items-center justify-between">
-                <span class="text-[11px] font-semibold uppercase tracking-wider text-[#16766D]">Demo Mode Credentials</span>
-                <button type="button" wire:click="fillDemoCredentials" class="text-xs font-semibold text-[#123F3B] underline hover:text-[#16766D] cursor-pointer">
-                    Auto-fill
-                </button>
+        @if(app()->environment('local'))
+            <div class="pt-4 border-t border-[#123F3B]/10 bg-[#F7F5EF]/80 rounded-2xl p-4 space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <span class="text-[11px] font-semibold uppercase tracking-wider text-[#16766D]">Demo Mode Credentials</span>
+                    <button type="button" wire:click="fillDemoCredentials" class="text-xs font-semibold text-[#123F3B] underline hover:text-[#16766D] cursor-pointer">
+                        Auto-fill
+                    </button>
+                </div>
+                <div class="text-xs text-[#263632]/80 space-y-1">
+                    <p>Email: <code class="px-1.5 py-0.5 rounded bg-white border border-[#123F3B]/10 font-mono">admin@homeocare.pk</code></p>
+                    <p>Password: <code class="px-1.5 py-0.5 rounded bg-white border border-[#123F3B]/10 font-mono">password123</code></p>
+                </div>
+                <p class="text-[11px] text-[#263632]/65">Provided for local MVP demonstration only — not for production use.</p>
             </div>
-            <div class="text-xs text-[#263632]/80 space-y-1">
-                <p>Email: <code class="px-1.5 py-0.5 rounded bg-white border border-[#123F3B]/10 font-mono">admin@homeocare.pk</code></p>
-                <p>Password: <code class="px-1.5 py-0.5 rounded bg-white border border-[#123F3B]/10 font-mono">password123</code></p>
-            </div>
-            <p class="text-[11px] text-[#263632]/65">Provided for local MVP demonstration only — not for production use.</p>
-        </div>
+        @endif
     </div>
 </div>

@@ -3,6 +3,8 @@
 namespace App\Livewire;
 
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -24,6 +26,10 @@ class AdminLogin extends Component
 
     public function fillDemoCredentials(): void
     {
+        if (!app()->environment('local')) {
+            return;
+        }
+
         $this->email = 'admin@homeocare.pk';
         $this->password = 'password123';
         $this->errorMessage = '';
@@ -36,19 +42,30 @@ class AdminLogin extends Component
             'password' => 'required|string',
         ]);
 
+        $throttleKey = Str::lower(trim($this->email)) . '|' . request()->ip();
+
+        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
+            $seconds = RateLimiter::availableIn($throttleKey);
+            $this->errorMessage = "Too many login attempts. Please try again in {$seconds} seconds.";
+            return;
+        }
+
         if (Auth::attempt(['email' => $this->email, 'password' => $this->password])) {
             if (Auth::user()->role !== 'admin') {
                 Auth::logout();
-                $this->errorMessage = 'Access denied. This account does not have administrator privileges.';
+                RateLimiter::hit($throttleKey, 60);
+                $this->errorMessage = 'Invalid credentials or insufficient permissions.';
                 return;
             }
 
+            RateLimiter::clear($throttleKey);
             session()->regenerate();
             $this->redirectRoute('admin.dashboard', navigate: false);
             return;
         }
 
-        $this->errorMessage = 'Invalid email or password. Use the demo credentials shown below for local MVP testing.';
+        RateLimiter::hit($throttleKey, 60);
+        $this->errorMessage = 'Invalid credentials or insufficient permissions.';
     }
 
     public function render()
