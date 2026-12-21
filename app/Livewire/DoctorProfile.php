@@ -64,9 +64,31 @@ class DoctorProfile extends Component
         $this->selectFirstAvailableSlot();
     }
 
+    public function updatedSelectedBranchId(): void
+    {
+        $this->bookingError = '';
+        $this->selectFirstAvailableSlot();
+    }
+
+    protected function resolveSelectedBranch(): ?ClinicBranch
+    {
+        if ($this->selected_branch_id === '') {
+            return null;
+        }
+
+        return ClinicBranch::where('id', (int) $this->selected_branch_id)
+            ->where('doctor_id', $this->doctor->id)
+            ->where('is_active', true)
+            ->first();
+    }
+
     protected function selectFirstAvailableSlot(): void
     {
-        $slotData = app(AppointmentSlotService::class)->getSlotsForDate($this->doctor, $this->preferred_date);
+        $slotData = app(AppointmentSlotService::class)->getSlotsForDate(
+            $this->doctor,
+            $this->preferred_date,
+            $this->resolveSelectedBranch()
+        );
         $this->slot_start_time = $slotData['available'][0]['start'] ?? '';
     }
 
@@ -100,13 +122,14 @@ class DoctorProfile extends Component
             'slot_start_time.required' => 'Please select an available time slot.',
         ]);
 
+        $branch = null;
         $branchId = !empty($validated['selected_branch_id']) ? (int) $validated['selected_branch_id'] : null;
         if ($branchId !== null) {
-            $validBranch = ClinicBranch::where('id', $branchId)
+            $branch = ClinicBranch::where('id', $branchId)
                 ->where('doctor_id', $this->doctor->id)
                 ->where('is_active', true)
-                ->exists();
-            if (!$validBranch) {
+                ->first();
+            if (!$branch) {
                 $this->bookingError = 'Selected clinic branch is not available.';
                 return;
             }
@@ -116,13 +139,14 @@ class DoctorProfile extends Component
         $appointment = null;
 
         try {
-            $appointment = DB::transaction(function () use ($validated, $slotService, $branchId) {
+            $appointment = DB::transaction(function () use ($validated, $slotService, $branchId, $branch) {
                 $lockedDoctor = Doctor::where('id', $this->doctor->id)->lockForUpdate()->firstOrFail();
 
                 $slot = $slotService->findAvailableSlot(
                     $lockedDoctor,
                     $validated['preferred_date'],
-                    $validated['slot_start_time']
+                    $validated['slot_start_time'],
+                    $branch
                 );
 
                 if (!$slot) {
@@ -231,7 +255,11 @@ class DoctorProfile extends Component
 
     public function render()
     {
-        $slotData = app(AppointmentSlotService::class)->getSlotsForDate($this->doctor, $this->preferred_date);
+        $slotData = app(AppointmentSlotService::class)->getSlotsForDate(
+            $this->doctor,
+            $this->preferred_date,
+            $this->resolveSelectedBranch()
+        );
 
         $approvedReviews = DoctorReview::with('patient')
             ->where('doctor_id', $this->doctor->id)

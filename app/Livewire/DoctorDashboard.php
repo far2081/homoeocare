@@ -785,15 +785,21 @@ class DoctorDashboard extends Component
 
         $dateStr = $consult->follow_up_date->format('Y-m-d');
         $slotService = app(AppointmentSlotService::class);
+        $followUpBranch = $consult->appointment?->clinic_branch_id
+            ? ClinicBranch::where('id', $consult->appointment->clinic_branch_id)
+                ->where('doctor_id', $this->doctor->id)
+                ->where('is_active', true)
+                ->first()
+            : null;
 
         try {
-            $followUpAppt = DB::transaction(function () use ($consult, $dateStr, $slotStart, $slotService) {
+            $followUpAppt = DB::transaction(function () use ($consult, $dateStr, $slotStart, $slotService, $followUpBranch) {
                 $lockedDoctor = Doctor::where('id', $this->doctor->id)->lockForUpdate()->firstOrFail();
-                $slotData = $slotService->getSlotsForDate($lockedDoctor, $dateStr);
+                $slotData = $slotService->getSlotsForDate($lockedDoctor, $dateStr, $followUpBranch);
 
                 $chosen = null;
                 if ($slotStart) {
-                    $chosen = $slotService->findAvailableSlot($lockedDoctor, $dateStr, $slotStart);
+                    $chosen = $slotService->findAvailableSlot($lockedDoctor, $dateStr, $slotStart, $followUpBranch);
                 } else {
                     $chosen = $slotData['available'][0] ?? null;
                 }
@@ -804,6 +810,7 @@ class DoctorDashboard extends Component
 
                 $appt = Appointment::create([
                     'doctor_id' => $lockedDoctor->id,
+                    'clinic_branch_id' => $followUpBranch?->id,
                     'user_id' => $consult->patient_user_id,
                     'patient_name' => $consult->patient_name,
                     'patient_phone' => $consult->patient_phone ?? ($consult->appointment?->patient_phone ?? 'N/A'),
@@ -1418,19 +1425,20 @@ class DoctorDashboard extends Component
             'staffBookNotes' => 'nullable|string|max:1000',
         ]);
 
+        $branch = null;
         $branchId = !empty($validated['staffBookBranchId']) ? (int) $validated['staffBookBranchId'] : null;
         if ($this->staffMember && $this->staffMember->clinic_branch_id) {
             $branchId = $this->staffMember->clinic_branch_id;
         }
         if ($branchId !== null) {
-            ClinicBranch::where('id', $branchId)
+            $branch = ClinicBranch::where('id', $branchId)
                 ->where('doctor_id', $this->doctor->id)
                 ->where('is_active', true)
                 ->firstOrFail();
         }
 
         $slotService = app(AppointmentSlotService::class);
-        $slot = $slotService->findAvailableSlot($this->doctor, $validated['staffBookDate'], $validated['staffBookSlotStart']);
+        $slot = $slotService->findAvailableSlot($this->doctor, $validated['staffBookDate'], $validated['staffBookSlotStart'], $branch);
 
         if (!$slot) {
             $this->errorMessage = 'Selected time slot is not available for booking.';
@@ -1440,9 +1448,9 @@ class DoctorDashboard extends Component
         $activeSlotKey = $this->doctor->id . '|' . $validated['staffBookDate'] . '|' . $slot['start'];
 
         try {
-            $appointment = DB::transaction(function () use ($validated, $slot, $activeSlotKey, $branchId) {
+            $appointment = DB::transaction(function () use ($validated, $slot, $activeSlotKey, $branchId, $branch) {
                 $lockedDoctor = Doctor::where('id', $this->doctor->id)->lockForUpdate()->firstOrFail();
-                if (!app(AppointmentSlotService::class)->findAvailableSlot($lockedDoctor, $validated['staffBookDate'], $slot['start'])) {
+                if (!app(AppointmentSlotService::class)->findAvailableSlot($lockedDoctor, $validated['staffBookDate'], $slot['start'], $branch)) {
                     return null;
                 }
 
@@ -2135,8 +2143,15 @@ class DoctorDashboard extends Component
             'pending_patient_payments' => $financeSummary['pending_balances'],
         ];
 
+        $staffBookBranchId = ($this->staffMember && $this->staffMember->clinic_branch_id)
+            ? $this->staffMember->clinic_branch_id
+            : ($this->staffBookBranchId !== '' ? (int) $this->staffBookBranchId : null);
+        $staffBookBranch = $staffBookBranchId
+            ? $branches->where('id', $staffBookBranchId)->where('is_active', true)->first()
+            : null;
+
         $staffBookAvailableSlots = ($this->canDo('create_booking') && $this->staffBookDate !== '')
-            ? (app(AppointmentSlotService::class)->getSlotsForDate($this->doctor, $this->staffBookDate)['available'] ?? [])
+            ? (app(AppointmentSlotService::class)->getSlotsForDate($this->doctor, $this->staffBookDate, $staffBookBranch)['available'] ?? [])
             : [];
 
         // Chronological Patient Visit Timeline (strictly owner doctor only)

@@ -1526,7 +1526,7 @@
                         @if($branches->isNotEmpty() && (!$staffMember || !$staffMember->clinic_branch_id))
                             <div>
                                 <label class="block text-xs font-semibold text-[#123F3B] mb-1">Clinic Branch</label>
-                                <select wire:model="staffBookBranchId" class="w-full px-3 py-2 rounded-xl border border-[#123F3B]/20 text-xs bg-white">
+                                <select wire:model.live="staffBookBranchId" class="w-full px-3 py-2 rounded-xl border border-[#123F3B]/20 text-xs bg-white">
                                     <option value="">Main Clinic</option>
                                     @foreach($branches->where('is_active', true) as $b)
                                         <option value="{{ $b->id }}">{{ $b->name }} ({{ $b->city }})</option>

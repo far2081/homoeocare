@@ -293,7 +293,7 @@
                         @if($activeBranches->isNotEmpty())
                             <div>
                                 <label class="block text-xs font-semibold text-[#123F3B] mb-1">Clinic Branch (Optional)</label>
-                                <select wire:model="selected_branch_id" class="w-full rounded-xl border border-[#123F3B]/20 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#16766D]">
+                                <select wire:model.live="selected_branch_id" class="w-full rounded-xl border border-[#123F3B]/20 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#16766D]">
                                     <option value="">Primary Clinic — {{ $doctor->clinic_name }} ({{ $doctor->city }})</option>
                                     @foreach($activeBranches as $branch)
                                         <option value="{{ $branch->id }}">{{ $branch->name }} — {{ $branch->address }}, {{ $branch->city }}</option>
