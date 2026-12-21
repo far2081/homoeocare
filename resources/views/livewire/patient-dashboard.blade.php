@@ -1,0 +1,238 @@
+<div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+    {{-- Header --}}
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            <span class="text-xs font-semibold uppercase tracking-widest text-[#16766D]">Patient Portal</span>
+            <h1 class="text-2xl sm:text-3xl font-bold text-[#123F3B]">Welcome, {{ auth()->user()->name }}</h1>
+            <p class="text-xs text-[#263632]/70 mt-1">Manage your homeopathic appointments, history, and account details.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-3">
+            <a href="{{ route('doctors.index') }}" class="px-4 py-2 rounded-xl border border-[#123F3B]/20 text-xs font-semibold text-[#123F3B] hover:bg-white">
+                + Book New Appointment
+            </a>
+            <button type="button" wire:click="logout" class="px-4 py-2 rounded-xl bg-[#123F3B] text-white text-xs font-semibold hover:bg-[#16766D] cursor-pointer">
+                Sign Out
+            </button>
+        </div>
+    </div>
+
+    {{-- Stats Grid --}}
+    <div class="grid grid-cols-2 md:grid-cols-5 gap-4">
+        <div class="bg-white rounded-2xl p-4 border border-[#123F3B]/10 shadow-sm">
+            <span class="text-xs text-[#263632]/65">Total Appointments</span>
+            <p class="text-2xl font-bold text-[#123F3B] mt-1">{{ $stats['total'] }}</p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-[#16766D]/25 shadow-sm">
+            <span class="text-xs text-[#16766D]">Upcoming</span>
+            <p class="text-2xl font-bold text-[#16766D] mt-1">{{ $stats['upcoming'] }}</p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-amber-200 shadow-sm">
+            <span class="text-xs text-amber-800">Pending</span>
+            <p class="text-2xl font-bold text-amber-700 mt-1">{{ $stats['pending'] }}</p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-[#16766D]/25 shadow-sm">
+            <span class="text-xs text-[#16766D]">Confirmed</span>
+            <p class="text-2xl font-bold text-[#16766D] mt-1">{{ $stats['confirmed'] }}</p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-red-200 shadow-sm">
+            <span class="text-xs text-red-700">Cancelled</span>
+            <p class="text-2xl font-bold text-red-700 mt-1">{{ $stats['cancelled'] }}</p>
+        </div>
+    </div>
+
+    {{-- Flash / Error Banners --}}
+    @if($flashMessage)
+        <div class="bg-[#16766D]/10 border border-[#16766D]/30 text-[#123F3B] px-4 py-3 rounded-xl text-sm font-medium flex items-center justify-between">
+            <span>{{ $flashMessage }}</span>
+            <button type="button" wire:click="$set('flashMessage', '')" class="text-xs font-semibold underline cursor-pointer">Dismiss</button>
+        </div>
+    @endif
+    @if($errorMessage)
+        <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl text-sm font-medium flex items-center justify-between">
+            <span>{{ $errorMessage }}</span>
+            <button type="button" wire:click="$set('errorMessage', '')" class="text-xs font-semibold underline cursor-pointer">Dismiss</button>
+        </div>
+    @endif
+
+    {{-- Navigation Tabs --}}
+    <div class="flex flex-wrap gap-2 border-b border-[#123F3B]/10 pb-3">
+        <button type="button" wire:click="$set('activeTab', 'appointments')" class="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer {{ $activeTab === 'appointments' ? 'bg-[#123F3B] text-white' : 'bg-white text-[#123F3B] border border-[#123F3B]/15' }}">
+            My Appointments
+        </button>
+        <button type="button" wire:click="$set('activeTab', 'history')" class="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer {{ $activeTab === 'history' ? 'bg-[#123F3B] text-white' : 'bg-white text-[#123F3B] border border-[#123F3B]/15' }}">
+            Appointment History
+        </button>
+        <button type="button" wire:click="$set('activeTab', 'profile')" class="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer {{ $activeTab === 'profile' ? 'bg-[#123F3B] text-white' : 'bg-white text-[#123F3B] border border-[#123F3B]/15' }}">
+            My Profile
+        </button>
+        <button type="button" wire:click="$set('activeTab', 'settings')" class="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer {{ $activeTab === 'settings' ? 'bg-[#123F3B] text-white' : 'bg-white text-[#123F3B] border border-[#123F3B]/15' }}">
+            Account Settings
+        </button>
+    </div>
+
+    @if($activeTab === 'appointments' || $activeTab === 'history')
+        @if($activeTab === 'appointments')
+            <div class="flex flex-wrap gap-2">
+                @foreach(['all' => 'All', 'requested' => 'Pending', 'confirmed' => 'Confirmed', 'cancelled' => 'Cancelled'] as $key => $label)
+                    <button type="button" wire:click="$set('statusFilter', '{{ $key }}')" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer {{ $statusFilter === $key ? 'bg-[#16766D] text-white' : 'bg-white text-[#123F3B] border border-[#123F3B]/15' }}">
+                        {{ $label }}
+                    </button>
+                @endforeach
+            </div>
+        @endif
+
+        <div class="bg-white rounded-2xl border border-[#123F3B]/10 shadow-sm overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="border-b border-[#123F3B]/10 bg-[#F7F5EF]/70 text-[11px] font-semibold uppercase tracking-wider text-[#123F3B]/75">
+                        <th class="py-3.5 px-4">Doctor & Clinic</th>
+                        <th class="py-3.5 px-4">Date & Time</th>
+                        <th class="py-3.5 px-4">Status</th>
+                        <th class="py-3.5 px-4 text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-[#123F3B]/10 text-sm">
+                    @forelse($appointments as $appt)
+                        <tr class="hover:bg-[#F7F5EF]/40">
+                            <td class="py-4 px-4">
+                                <div class="font-semibold text-[#123F3B]">{{ $appt->doctor?->full_name ?? 'Practitioner' }}</div>
+                                <div class="text-xs text-[#263632]/70">{{ $appt->doctor?->clinic_name }} &bull; {{ $appt->doctor?->city }}</div>
+                            </td>
+                            <td class="py-4 px-4 text-xs">
+                                <div class="font-semibold text-[#123F3B]">{{ $appt->preferred_date->format('M d, Y') }}</div>
+                                <div class="text-[#263632]/70">{{ $appt->preferred_time ?: '—' }}</div>
+                            </td>
+                            <td class="py-4 px-4">
+                                @if($appt->status === 'confirmed')
+                                    <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-[#16766D]/15 text-[#16766D]">Confirmed</span>
+                                @elseif($appt->status === 'cancelled')
+                                    <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-700">Cancelled</span>
+                                @else
+                                    <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">Pending</span>
+                                @endif
+                            </td>
+                            <td class="py-4 px-4 text-right">
+                                <div class="inline-flex flex-wrap justify-end gap-1.5">
+                                    <button type="button" wire:click="viewAppointment({{ $appt->id }})" class="px-3 py-1.5 rounded-lg border border-[#123F3B]/20 text-xs font-semibold text-[#123F3B] hover:bg-[#F7F5EF] cursor-pointer">
+                                        Details
+                                    </button>
+                                    @if($this->canCancel($appt))
+                                        <button type="button" wire:click="cancelAppointment({{ $appt->id }})" class="px-3 py-1.5 rounded-lg bg-red-600 text-white text-xs font-semibold hover:bg-red-700 cursor-pointer">
+                                            Cancel
+                                        </button>
+                                    @endif
+                                </div>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="4" class="py-12 text-center text-sm text-[#263632]/70">
+                                No appointments found.
+                                <a href="{{ route('doctors.index') }}" class="font-semibold text-[#16766D] underline ml-1">Find a Doctor</a>
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    @elseif($activeTab === 'profile')
+        <div class="bg-white rounded-3xl p-6 sm:p-8 border border-[#123F3B]/10 shadow-sm max-w-2xl">
+            <h2 class="text-lg font-bold text-[#123F3B] mb-4">My Profile</h2>
+            <form wire:submit="updateProfile" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-[#123F3B] mb-1">Full Name *</label>
+                    <input type="text" wire:model="name" class="w-full rounded-xl border border-[#123F3B]/20 bg-[#F7F5EF]/40 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#16766D]">
+                    @error('name') <span class="text-xs text-red-600 mt-1 block">{{ $message }}</span> @enderror
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-[#123F3B] mb-1">Email Address *</label>
+                    <input type="email" wire:model="email" class="w-full rounded-xl border border-[#123F3B]/20 bg-[#F7F5EF]/40 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#16766D]">
+                    @error('email') <span class="text-xs text-red-600 mt-1 block">{{ $message }}</span> @enderror
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-[#123F3B] mb-1">Phone Number *</label>
+                    <input type="text" wire:model="phone" class="w-full rounded-xl border border-[#123F3B]/20 bg-[#F7F5EF]/40 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#16766D]">
+                    @error('phone') <span class="text-xs text-red-600 mt-1 block">{{ $message }}</span> @enderror
+                </div>
+                <button type="submit" class="px-6 py-3 rounded-xl bg-[#123F3B] text-white text-sm font-semibold hover:bg-[#16766D] transition-colors cursor-pointer">
+                    Save Profile
+                </button>
+            </form>
+        </div>
+    @else
+        <div class="bg-white rounded-3xl p-6 sm:p-8 border border-[#123F3B]/10 shadow-sm max-w-2xl">
+            <h2 class="text-lg font-bold text-[#123F3B] mb-4">Account Settings &mdash; Change Password</h2>
+            <form wire:submit="updatePassword" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-[#123F3B] mb-1">Current Password *</label>
+                    <input type="password" wire:model="current_password" class="w-full rounded-xl border border-[#123F3B]/20 bg-[#F7F5EF]/40 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#16766D]">
+                    @error('current_password') <span class="text-xs text-red-600 mt-1 block">{{ $message }}</span> @enderror
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-[#123F3B] mb-1">New Password (min 8 characters) *</label>
+                    <input type="password" wire:model="new_password" class="w-full rounded-xl border border-[#123F3B]/20 bg-[#F7F5EF]/40 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#16766D]">
+                    @error('new_password') <span class="text-xs text-red-600 mt-1 block">{{ $message }}</span> @enderror
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-[#123F3B] mb-1">Confirm New Password *</label>
+                    <input type="password" wire:model="new_password_confirmation" class="w-full rounded-xl border border-[#123F3B]/20 bg-[#F7F5EF]/40 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#16766D]">
+                </div>
+                <button type="submit" class="px-6 py-3 rounded-xl bg-[#123F3B] text-white text-sm font-semibold hover:bg-[#16766D] transition-colors cursor-pointer">
+                    Update Password
+                </button>
+            </form>
+        </div>
+    @endif
+
+    {{-- Appointment Details Modal --}}
+    @if($selectedAppointment)
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+            <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border border-[#123F3B]/15 relative">
+                <button type="button" wire:click="closeModal" class="absolute top-4 right-4 p-2 rounded-lg text-[#263632]/60 hover:bg-[#F7F5EF] cursor-pointer" aria-label="Close">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+
+                <h2 class="text-xl font-bold text-[#123F3B]">Appointment Details</h2>
+                <p class="text-xs text-[#16766D] font-medium mt-0.5">{{ $selectedAppointment->doctor?->full_name }}</p>
+
+                <dl class="mt-5 space-y-3 text-sm bg-[#F7F5EF]/70 p-4 rounded-2xl border border-[#123F3B]/10">
+                    <div>
+                        <dt class="text-xs text-[#263632]/65">Clinic & Address</dt>
+                        <dd class="font-medium text-[#123F3B]">{{ $selectedAppointment->doctor?->clinic_name }} &mdash; {{ $selectedAppointment->doctor?->clinic_address }}, {{ $selectedAppointment->doctor?->city }}</dd>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <dt class="text-xs text-[#263632]/65">Date</dt>
+                            <dd class="font-medium text-[#123F3B]">{{ $selectedAppointment->preferred_date->format('M d, Y') }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs text-[#263632]/65">Time Slot</dt>
+                            <dd class="font-medium text-[#123F3B]">{{ $selectedAppointment->preferred_time ?: '—' }}</dd>
+                        </div>
+                    </div>
+                    <div>
+                        <dt class="text-xs text-[#263632]/65">Status</dt>
+                        <dd class="font-semibold text-[#123F3B]">{{ $selectedAppointment->status === 'requested' ? 'Pending Doctor Confirmation' : ucfirst($selectedAppointment->status) }}</dd>
+                    </div>
+                    @if($selectedAppointment->notes)
+                        <div>
+                            <dt class="text-xs text-[#263632]/65">Your Notes</dt>
+                            <dd class="text-[#263632]">{{ $selectedAppointment->notes }}</dd>
+                        </div>
+                    @endif
+                </dl>
+
+                <div class="mt-6 flex justify-end gap-2">
+                    @if($this->canCancel($selectedAppointment))
+                        <button type="button" wire:click="cancelAppointment({{ $selectedAppointment->id }})" class="px-4 py-2 rounded-xl bg-red-600 text-white text-xs font-semibold hover:bg-red-700 cursor-pointer">
+                            Cancel Appointment
+                        </button>
+                    @endif
+                    <button type="button" wire:click="closeModal" class="px-4 py-2 rounded-xl border border-[#123F3B]/20 text-xs font-semibold text-[#123F3B] cursor-pointer">
+                        Close
+                    </button>
+                </div>
+            </div>
+        </div>
+    @endif
+</div>

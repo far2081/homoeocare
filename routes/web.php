@@ -11,6 +11,11 @@ use App\Livewire\DoctorLogin;
 use App\Livewire\DoctorProfile;
 use App\Livewire\DoctorRegistration;
 use App\Livewire\HomePage;
+use App\Livewire\PatientDashboard;
+use App\Livewire\PatientForgotPassword;
+use App\Livewire\PatientLogin;
+use App\Livewire\PatientRegister;
+use App\Livewire\PatientResetPassword;
 use App\Livewire\StoreDirectory;
 use Illuminate\Support\Facades\Route;
 
@@ -22,6 +27,11 @@ Route::get('/stores', StoreDirectory::class)->name('stores.index');
 Route::get('/register-doctor', DoctorRegistration::class)->name('doctors.register');
 Route::get('/doctor/login', DoctorLogin::class)->name('doctor.login');
 Route::get('/doctor/dashboard', DoctorDashboard::class)->middleware('doctor')->name('doctor.dashboard');
+Route::get('/patient/register', PatientRegister::class)->name('patient.register');
+Route::get('/patient/login', PatientLogin::class)->name('patient.login');
+Route::get('/patient/forgot-password', PatientForgotPassword::class)->name('patient.password.request');
+Route::get('/patient/reset-password/{token}', PatientResetPassword::class)->name('password.reset');
+Route::get('/patient/dashboard', PatientDashboard::class)->middleware('patient')->name('patient.dashboard');
 Route::get('/about', AboutPage::class)->name('about');
 Route::get('/contact', ContactPage::class)->name('contact');
 

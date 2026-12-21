@@ -5,6 +5,7 @@ namespace App\Livewire;
 use App\Mail\AppointmentRequestedMail;
 use App\Models\Appointment;
 use App\Models\Doctor;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Mail;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
@@ -31,6 +32,13 @@ class DoctorProfile extends Component
             ->firstOrFail();
 
         $this->preferred_date = now()->addDay()->format('Y-m-d');
+
+        if (Auth::check() && Auth::user()->role === 'patient') {
+            $user = Auth::user();
+            $this->patient_name = $user->name;
+            $this->patient_phone = $user->phone ?? '';
+            $this->patient_email = $user->email;
+        }
     }
 
     public function openAppointmentModal(): void
@@ -52,6 +60,7 @@ class DoctorProfile extends Component
 
         $appointment = Appointment::create([
             'doctor_id' => $this->doctor->id,
+            'user_id' => (Auth::check() && Auth::user()->role === 'patient') ? Auth::id() : null,
             'patient_name' => $validated['patient_name'],
             'patient_phone' => $validated['patient_phone'],
             'patient_email' => $validated['patient_email'] ?: null,

@@ -21,6 +21,10 @@ HOMEOCARE Pakistan is a Pakistan-wide Homeopathic Healthcare Network MVP connect
   - Separate NCH verification status management (`unverified`, `pending_review`, `verified`) — listing approval never automatically marks NCH registration as verified.
   - View submitted patient appointment requests and contact inquiries.
 
+- **Patient Portal (`/patient/register`, `/patient/login`, `/patient/dashboard`)**
+  - Secure patient registration (server-enforced `patient` role), rate-limited login, and password reset flow.
+  - Real-time appointment overview metrics (Total, Upcoming, Pending, Confirmed, Cancelled).
+  - View appointment details, appointment history, cancel eligible future appointments, and update profile/password.
 - **Transactional Email Notifications**
   - Synchronous, cPanel-friendly Laravel Mail notifications for new appointment requests (to doctor), appointment confirmation/cancellation (to patient), and application approval/rejection (to doctor).
   - Duplicate-safe and resilient to missing patient email addresses.

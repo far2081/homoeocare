@@ -9,6 +9,7 @@ class Appointment extends Model
 {
     protected $fillable = [
         'doctor_id',
+        'user_id',
         'patient_name',
         'patient_phone',
         'patient_email',
@@ -25,5 +26,10 @@ class Appointment extends Model
     public function doctor(): BelongsTo
     {
         return $this->belongsTo(Doctor::class);
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
     }
 }
